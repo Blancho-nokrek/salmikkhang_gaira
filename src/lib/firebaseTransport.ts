@@ -11,6 +11,58 @@ export interface FirestoreTransportOptions {
   ignoreUndefinedProperties: true;
 }
 
+export interface FirebaseClientConfig {
+  projectId: string;
+  appId: string;
+  apiKey: string;
+  authDomain: string;
+  firestoreDatabaseId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  measurementId?: string;
+  oAuthClientId?: string;
+  recaptchaSiteKey?: string;
+}
+
+export function resolveFirebaseClientConfig(
+  appletConfig: FirebaseClientConfig,
+  env: Record<string, string | undefined>
+): FirebaseClientConfig {
+  const envProjectId = env.VITE_FIREBASE_PROJECT_ID?.trim();
+  const envApiKey = env.VITE_FIREBASE_API_KEY?.trim();
+  const envAuthDomain = env.VITE_FIREBASE_AUTH_DOMAIN?.trim();
+  const envAppId = env.VITE_FIREBASE_APP_ID?.trim();
+  const envDatabaseId = env.VITE_FIREBASE_DATABASE_ID?.trim();
+  const envStorageBucket = env.VITE_FIREBASE_STORAGE_BUCKET?.trim();
+  const envMessagingSenderId = env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim();
+
+  const switchedProject = Boolean(envProjectId && envProjectId !== appletConfig.projectId);
+  const projectId = envProjectId || appletConfig.projectId;
+
+  if (switchedProject) {
+    return {
+      projectId,
+      apiKey: envApiKey || appletConfig.apiKey,
+      authDomain: envAuthDomain || `${projectId}.firebaseapp.com`,
+      appId: envAppId || appletConfig.appId,
+      firestoreDatabaseId: envDatabaseId || undefined,
+      storageBucket: envStorageBucket || `${projectId}.firebasestorage.app`,
+      messagingSenderId: envMessagingSenderId || undefined,
+    };
+  }
+
+  return {
+    ...appletConfig,
+    ...(envApiKey ? { apiKey: envApiKey } : {}),
+    ...(envAuthDomain ? { authDomain: envAuthDomain } : {}),
+    ...(envProjectId ? { projectId: envProjectId } : {}),
+    ...(envAppId ? { appId: envAppId } : {}),
+    ...(envDatabaseId ? { firestoreDatabaseId: envDatabaseId } : {}),
+    ...(envStorageBucket ? { storageBucket: envStorageBucket } : {}),
+    ...(envMessagingSenderId ? { messagingSenderId: envMessagingSenderId } : {}),
+  };
+}
+
 /**
  * Detect whether the app is running inside a cross-origin or sandboxed iframe.
  * In embedded frames (such as preview containers), IndexedDB multi-tab leases

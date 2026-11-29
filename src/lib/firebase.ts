@@ -17,7 +17,9 @@ import {
   detectEmbeddedIframe,
   getFirestoreTransportSettings,
   isFirestoreConnectivityOrQuotaError,
+  resolveFirebaseClientConfig,
   shouldUsePersistentCache,
+  type FirebaseClientConfig,
 } from './firebaseTransport';
 
 export { isFirestoreConnectivityOrQuotaError };
@@ -33,29 +35,10 @@ export function isBootstrapAdminEmail(email?: string | null): boolean {
   return BOOTSTRAP_ADMIN_EMAILS.includes(email.trim().toLowerCase());
 }
 
-interface FirebaseClientConfig {
-  projectId: string;
-  appId: string;
-  apiKey: string;
-  authDomain: string;
-  firestoreDatabaseId?: string;
-  storageBucket?: string;
-  messagingSenderId?: string;
-  measurementId?: string;
-  oAuthClientId?: string;
-  recaptchaSiteKey?: string;
-}
-
 const env = (import.meta as any).env || {};
 const appletConfig = rawFirebaseConfig as FirebaseClientConfig;
 
-const firebaseConfig: FirebaseClientConfig = {
-  ...appletConfig,
-  ...(env.VITE_FIREBASE_API_KEY ? { apiKey: env.VITE_FIREBASE_API_KEY } : {}),
-  ...(env.VITE_FIREBASE_AUTH_DOMAIN ? { authDomain: env.VITE_FIREBASE_AUTH_DOMAIN } : {}),
-  ...(env.VITE_FIREBASE_PROJECT_ID ? { projectId: env.VITE_FIREBASE_PROJECT_ID } : {}),
-  ...(env.VITE_FIREBASE_APP_ID ? { appId: env.VITE_FIREBASE_APP_ID } : {}),
-};
+const firebaseConfig: FirebaseClientConfig = resolveFirebaseClientConfig(appletConfig, env);
 
 export const firebaseApp = initializeApp(firebaseConfig);
 const app = firebaseApp;

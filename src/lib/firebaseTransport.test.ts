@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   getFirestoreTransportSettings,
   isFirestoreConnectivityOrQuotaError,
+  resolveFirebaseClientConfig,
   shouldUsePersistentCache,
+  type FirebaseClientConfig,
 } from './firebaseTransport';
 
 test('getFirestoreTransportSettings enables auto-detect long polling with safe fallback timeout', () => {
@@ -43,4 +45,33 @@ test('isFirestoreConnectivityOrQuotaError recognizes 10s backend timeout and off
   assert.equal(isFirestoreConnectivityOrQuotaError({ code: 'unavailable' }), true);
   assert.equal(isFirestoreConnectivityOrQuotaError({ code: 'deadline-exceeded' }), true);
   assert.equal(isFirestoreConnectivityOrQuotaError({ code: 'permission-denied' }), false);
+});
+
+test('resolveFirebaseClientConfig supports VITE_FIREBASE_DATABASE_ID and clean project switching', () => {
+  const base: FirebaseClientConfig = {
+    projectId: 'gen-lang-client-0215704460',
+    appId: '1:128711651256:web:base',
+    apiKey: 'base-key',
+    authDomain: 'gen-lang-client-0215704460.firebaseapp.com',
+    firestoreDatabaseId: 'ai-studio-default',
+    storageBucket: 'gen-lang-client-0215704460.firebasestorage.app',
+  };
+
+  assert.equal(resolveFirebaseClientConfig(base, {}).firestoreDatabaseId, 'ai-studio-default');
+
+  const switched = resolveFirebaseClientConfig(base, {
+    VITE_FIREBASE_PROJECT_ID: 'fifth-chassis-zct7q',
+    VITE_FIREBASE_DATABASE_ID: 'ai-studio-salmikkhanggaira-553f112d-8a98-4028-ba5f-1cdd71bd2af9',
+    VITE_FIREBASE_API_KEY: 'custom-key',
+    VITE_FIREBASE_APP_ID: '1:999:web:custom',
+  });
+
+  assert.equal(switched.projectId, 'fifth-chassis-zct7q');
+  assert.equal(switched.authDomain, 'fifth-chassis-zct7q.firebaseapp.com');
+  assert.equal(
+    switched.firestoreDatabaseId,
+    'ai-studio-salmikkhanggaira-553f112d-8a98-4028-ba5f-1cdd71bd2af9'
+  );
+  assert.equal(switched.apiKey, 'custom-key');
+  assert.equal(switched.appId, '1:999:web:custom');
 });

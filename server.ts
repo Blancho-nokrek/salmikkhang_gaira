@@ -23,9 +23,30 @@ const BOOTSTRAP_ADMIN_EMAILS = new Set([
   'blanchonokreksk@gmail.com',
 ]);
 
+for (const envFile of ['.env.local', '.env']) {
+  const fullPath = path.resolve(__dirname, envFile);
+  if (fs.existsSync(fullPath)) {
+    try {
+      (process as unknown as { loadEnvFile?: (p: string) => void }).loadEnvFile?.(fullPath);
+    } catch {
+      // Ignore malformed env file
+    }
+  }
+}
+
 function loadAllowedFirebaseProjects(): { projectIds: Set<string>; firestoreTargets: { projectId: string; databaseId: string }[] } {
   const projectIds = new Set<string>();
   const firestoreTargets: { projectId: string; databaseId: string }[] = [];
+
+  if (process.env.VITE_FIREBASE_PROJECT_ID) {
+    const envProjectId = process.env.VITE_FIREBASE_PROJECT_ID.trim();
+    const envDatabaseId = process.env.VITE_FIREBASE_DATABASE_ID?.trim() || '(default)';
+    projectIds.add(envProjectId);
+    firestoreTargets.push({
+      projectId: envProjectId,
+      databaseId: envDatabaseId,
+    });
+  }
 
   try {
     const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
@@ -35,24 +56,15 @@ function loadAllowedFirebaseProjects(): { projectIds: Set<string>; firestoreTarg
     };
     if (raw.projectId) {
       projectIds.add(raw.projectId);
-      firestoreTargets.push({
-        projectId: raw.projectId,
-        databaseId: raw.firestoreDatabaseId || '(default)',
-      });
+      if (!firestoreTargets.some((t) => t.projectId === raw.projectId)) {
+        firestoreTargets.push({
+          projectId: raw.projectId,
+          databaseId: raw.firestoreDatabaseId || '(default)',
+        });
+      }
     }
   } catch {
     // Fallback to env project ID if config file is unavailable
-  }
-
-  if (process.env.VITE_FIREBASE_PROJECT_ID) {
-    const envProjectId = process.env.VITE_FIREBASE_PROJECT_ID.trim();
-    projectIds.add(envProjectId);
-    if (!firestoreTargets.some((t) => t.projectId === envProjectId)) {
-      firestoreTargets.push({
-        projectId: envProjectId,
-        databaseId: '(default)',
-      });
-    }
   }
 
   return { projectIds, firestoreTargets };
