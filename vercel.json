@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/__/auth/:path*",
-      "destination": "https://fifth-chassis-zct7q.firebaseapp.com/__/auth/:path*"
+      "destination": "https://salmikkhang-ead97.firebaseapp.com/__/auth/:path*"
     },
     {
       "source": "/(.*)",
