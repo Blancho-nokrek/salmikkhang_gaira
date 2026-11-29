@@ -3,6 +3,7 @@ import { useCommunity } from '../context/CommunityContext';
 import { FundTransaction } from '../types';
 import { resolvePresidentName, resolveRoleStampedActor } from '../lib/memberDisplay';
 import { nextSequentialCode, safeLower } from '../lib/memberAccess';
+import logoImg from '../assets/images/logo.png';
 import {
   TrendingUp,
   TrendingDown,
@@ -50,12 +51,17 @@ export const TreasuryFundsManager: React.FC<TreasuryFundsManagerProps> = ({ isAd
   const [selectedVoucher, setSelectedVoucher] = useState<FundTransaction | null>(null);
   const [deletingTxn, setDeletingTxn] = useState<FundTransaction | null>(null);
   const [assignCashierModalOpen, setAssignCashierModalOpen] = useState(false);
-  const [receiptFormat, setReceiptFormat] = useState<'80mm' | '58mm' | 'A5'>('80mm');
+  const [receiptFormat, setReceiptFormat] = useState<'A4' | 'A5' | '80mm' | '58mm'>('A4');
 
   const handlePrintReceipt = () => {
     if (typeof window === 'undefined') return;
     document.body.classList.add('printing-cashier-receipt');
-    document.body.classList.remove('receipt-width-80mm', 'receipt-width-58mm', 'receipt-width-a5');
+    document.body.classList.remove(
+      'receipt-width-a4',
+      'receipt-width-a5',
+      'receipt-width-80mm',
+      'receipt-width-58mm'
+    );
     document.body.classList.add(`receipt-width-${receiptFormat.toLowerCase()}`);
 
     window.print();
@@ -63,9 +69,10 @@ export const TreasuryFundsManager: React.FC<TreasuryFundsManagerProps> = ({ isAd
     const cleanup = () => {
       document.body.classList.remove(
         'printing-cashier-receipt',
+        'receipt-width-a4',
+        'receipt-width-a5',
         'receipt-width-80mm',
-        'receipt-width-58mm',
-        'receipt-width-a5'
+        'receipt-width-58mm'
       );
       window.removeEventListener('afterprint', cleanup);
     };
@@ -810,7 +817,9 @@ export const TreasuryFundsManager: React.FC<TreasuryFundsManagerProps> = ({ isAd
       {/* VIEW VOUCHER RECEIPT SLIP MODAL */}
       {selectedVoucher && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-6 space-y-4 my-auto max-h-[92dvh] overflow-y-auto modal-enter print:max-h-none print:overflow-visible print:p-0 print:border-none print:shadow-none print:bg-white print:w-full print:max-w-none">
+          <div className={`bg-white dark:bg-slate-900 w-full ${
+            receiptFormat === 'A4' ? 'max-w-3xl' : 'max-w-lg'
+          } rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-6 space-y-4 my-auto max-h-[92dvh] overflow-y-auto modal-enter print:max-h-none print:overflow-visible print:p-0 print:border-none print:shadow-none print:bg-white print:w-full print:max-w-none`}>
             
             {/* Modal Screen Header */}
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 no-print">
@@ -830,7 +839,7 @@ export const TreasuryFundsManager: React.FC<TreasuryFundsManagerProps> = ({ isAd
               <button
                 type="button"
                 onClick={() => setSelectedVoucher(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 rounded-lg transition-colors cursor-pointer"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />
@@ -839,11 +848,11 @@ export const TreasuryFundsManager: React.FC<TreasuryFundsManagerProps> = ({ isAd
 
             {/* Print Size Presets Bar (Screen Only) */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl no-print text-xs border border-slate-200/80 dark:border-slate-700/60">
-              <span className="font-bold text-slate-700 dark:text-slate-300 pl-1">
+              <span className="font-bold text-slate-800 dark:text-slate-200 pl-1">
                 {t('Receipt Print Size:', 'প্রিন্ট পেপার সাইজ:')}
               </span>
-              <div className="inline-flex p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
-                {(['80mm', '58mm', 'A5'] as const).map(fmt => (
+              <div className="inline-flex flex-wrap p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs gap-1">
+                {(['A4', 'A5', '80mm', '58mm'] as const).map(fmt => (
                   <button
                     key={fmt}
                     type="button"
@@ -854,141 +863,209 @@ export const TreasuryFundsManager: React.FC<TreasuryFundsManagerProps> = ({ isAd
                         : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    {fmt === '80mm' ? '80mm (Thermal POS)' : fmt === '58mm' ? '58mm (Mini)' : 'A5 (Slip)'}
+                    {fmt === 'A4'
+                      ? 'A4 (Official)'
+                      : fmt === 'A5'
+                      ? 'A5 (Slip)'
+                      : fmt === '80mm'
+                      ? '80mm (POS)'
+                      : '58mm (Mini)'}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* PRINTABLE CASHIER RECEIPT / MEMO CONTAINER */}
+            {/* PRINTABLE CASHIER RECEIPT / MEMO CONTAINER (Always Crisp White Paper) */}
             <div
               id="cashier-receipt-print-area"
-              className={`cashier-receipt-memo receipt-${receiptFormat.toLowerCase()} mx-auto bg-white text-slate-950 p-4 sm:p-5 rounded-2xl border border-slate-300 shadow-sm transition-all text-xs`}
+              className={`cashier-receipt-memo receipt-${receiptFormat.toLowerCase()} relative overflow-hidden mx-auto w-full ${
+                receiptFormat === 'A4'
+                  ? 'max-w-[680px] p-6 sm:p-9 rounded-xl'
+                  : receiptFormat === 'A5'
+                  ? 'max-w-[460px] p-5 sm:p-6 rounded-2xl'
+                  : receiptFormat === '80mm'
+                  ? 'max-w-[340px] p-4 sm:p-5 rounded-2xl'
+                  : 'max-w-[270px] p-3.5 rounded-2xl'
+              } border border-slate-300 shadow-sm transition-all text-xs`}
+              style={{ backgroundColor: '#ffffff', color: '#0f172a' }}
             >
-              {/* Header */}
-              <div className="text-center space-y-1 pb-3 border-b-2 border-dashed border-slate-400">
-                <div className="font-black text-sm tracking-widest uppercase text-slate-950">
-                  SALMIKKHANG
-                </div>
-                <div className="font-bold text-[11px] text-slate-800 tracking-tight">
-                  VILLAGE YOUTH COMMUNITY
-                </div>
-                <div className="text-[10px] text-slate-600 leading-tight">
-                  Gaira, Jolchotro, Madhupur, Tangail · Treasury & Cash Desk
-                </div>
-                <div className="text-[9.5px] text-slate-500 font-mono pt-0.5">
-                  salmikkhang.vercel.app · Official Cashier Receipt
+              {/* Official Salmikkhang Centered Watermark */}
+              <div
+                aria-hidden="true"
+                className="receipt-watermark pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0"
+              >
+                <div className="receipt-watermark-inner flex flex-col items-center justify-center opacity-[0.08] -rotate-12">
+                  <img
+                    src={logoImg}
+                    alt=""
+                    className={
+                      receiptFormat === 'A4'
+                        ? 'w-64 h-64 object-contain'
+                        : receiptFormat === 'A5'
+                        ? 'w-44 h-44 object-contain'
+                        : 'w-28 h-28 object-contain'
+                    }
+                  />
+                  <span className="mt-2 font-black tracking-[0.28em] uppercase text-[10px] sm:text-xs text-emerald-950 border-y border-emerald-950/50 px-3 py-0.5">
+                    SALMIKKHANG OFFICIAL
+                  </span>
                 </div>
               </div>
 
-              {/* Receipt / Invoice Metadata */}
-              <div className="py-2.5 border-b border-dashed border-slate-300 space-y-1 text-[11px]">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-600 font-bold">{t('MEMO / VOUCHER NO:', 'ভাউচার / মেমো নং:')}</span>
-                  <span className="font-mono font-black text-slate-950">
-                    {selectedVoucher.voucherNo || selectedVoucher.id}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-600">{t('DATE:', 'তারিখ:')}</span>
-                  <span className="font-semibold text-slate-900">{selectedVoucher.date}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-600">
-                    {selectedVoucher.type === 'Inflow' ? t('RECEIVED FROM:', 'আদায় / জমাকারী:') : t('PAID TO / PAYEE:', 'প্রাপক / প্রদানকারী:')}
-                  </span>
-                  <span className="font-bold text-slate-950">{selectedVoucher.donorOrBeneficiary}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-600">{t('CASHIER / OPERATOR:', 'ক্যাশিয়ার:')}</span>
-                  <span className="font-semibold text-slate-900">
-                    {resolveRoleStampedActor(members, selectedVoucher.recordedBy, selectedVoucher.recordedByUid, 'Treasury Desk')}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center pt-1">
-                  <span className="text-slate-600">{t('TXN TYPE:', 'লেনদেনের ধরন:')}</span>
-                  <span className={`px-2 py-0.5 text-[9.5px] font-black uppercase rounded ${
-                    selectedVoucher.type === 'Inflow'
-                      ? 'bg-emerald-100 text-emerald-950 print:bg-slate-200 print:text-black'
-                      : 'bg-rose-100 text-rose-950 print:bg-slate-200 print:text-black'
+              {/* Foreground Official Document Content */}
+              <div className="relative z-10">
+                {/* Official Letterhead */}
+                <div className={`text-center pb-3.5 border-b-2 ${
+                  receiptFormat === 'A4' ? 'border-emerald-900/80 pb-5' : 'border-dashed border-slate-400'
+                }`}>
+                  <div className="flex flex-col items-center justify-center gap-1.5">
+                    <img
+                      src={logoImg}
+                      alt="Salmikkhang Official Logo"
+                      className={`${
+                        receiptFormat === 'A4' ? 'w-14 h-14' : 'w-10 h-10'
+                      } rounded-full object-contain border border-emerald-900/20 p-0.5 bg-white`}
+                    />
+                    <div className={`font-black tracking-widest uppercase text-slate-950 ${
+                      receiptFormat === 'A4' ? 'text-xl' : 'text-sm'
+                    }`}>
+                      SALMIKKHANG
+                    </div>
+                  </div>
+                  <div className={`font-bold text-emerald-950 tracking-tight ${
+                    receiptFormat === 'A4' ? 'text-xs uppercase tracking-[0.18em] mt-0.5' : 'text-[11px]'
                   }`}>
-                    {selectedVoucher.type === 'Inflow' ? t('CASH INFLOW / RECEIPT (+)', 'জমা / চাঁদা গ্রহণ (+)') : t('CASH OUTFLOW / EXPENSE (-)', 'ব্যয় / খরচ ভাউচার (-)')}
-                  </span>
-                </div>
-              </div>
-
-              {/* Itemized Table */}
-              <div className="py-2.5 border-b-2 border-dashed border-slate-400">
-                <table className="w-full text-left text-[11px] border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-400 text-[10px] uppercase font-bold text-slate-700">
-                      <th className="py-1 pr-1">{t('Item / Purpose', 'বিবরণ')}</th>
-                      <th className="py-1 px-1 text-center">{t('Category', 'খাত')}</th>
-                      <th className="py-1 pl-1 text-right">{t('Amount (৳)', 'পরিমাণ (৳)')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b border-slate-200">
-                      <td className="py-2 pr-1 font-semibold text-slate-950 leading-tight">
-                        {t(selectedVoucher.title, selectedVoucher.titleBn)}
-                      </td>
-                      <td className="py-2 px-1 text-center text-[10px] text-slate-600">
-                        {selectedVoucher.category}
-                      </td>
-                      <td className="py-2 pl-1 text-right font-mono font-black text-slate-950">
-                        ৳ {selectedVoucher.amount.toLocaleString()}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Subtotal & Grand Total */}
-              <div className="py-2.5 border-b border-dashed border-slate-300 space-y-1 text-[11px]">
-                <div className="flex justify-between items-center text-slate-600">
-                  <span>{t('Subtotal:', 'উপ-মোট:')}</span>
-                  <span className="font-mono">৳ {selectedVoucher.amount.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between items-center text-slate-600">
-                  <span>{t('Processing / Fee:', 'ফি / কর্তন:')}</span>
-                  <span className="font-mono">৳ 0.00</span>
-                </div>
-                <div className="flex justify-between items-center pt-1.5 border-t border-slate-400 font-black text-sm text-slate-950">
-                  <span className="tracking-tight uppercase">{t('GRAND TOTAL:', 'সর্বমোট টাকা:')}</span>
-                  <span className="font-mono text-base tracking-tight">
-                    ৳ {selectedVoucher.amount.toLocaleString()}
-                  </span>
-                </div>
-              </div>
-
-              {selectedVoucher.notes && (
-                <div className="py-2 text-[10px] text-slate-600 italic border-b border-dashed border-slate-300">
-                  <strong className="not-italic text-slate-800">{t('Remarks / Notes:', 'মন্তব্য:')}</strong> {selectedVoucher.notes}
-                </div>
-              )}
-
-              {/* Signature Blocks */}
-              <div className="grid grid-cols-2 gap-4 pt-6 text-[10px] text-center">
-                <div className="border-t border-slate-400 pt-1">
-                  <div className="font-bold text-slate-900">
-                    {resolveRoleStampedActor(members, selectedVoucher.recordedBy, selectedVoucher.recordedByUid, 'Treasurer / Cashier')}
+                    VILLAGE YOUTH COMMUNITY
                   </div>
-                  <div className="text-[9px] text-slate-500 uppercase tracking-wider">{t('Cashier / Treasury Desk', 'কোষাধ্যক্ষ / ক্যাশিয়ার')}</div>
-                </div>
-                <div className="border-t border-slate-400 pt-1">
-                  <div className="font-bold text-slate-900">
-                    {resolvePresidentName(members, t('Council President', 'সভাপতি'))}
+                  <div className="text-[10.5px] text-slate-700 leading-tight mt-1">
+                    Gaira, Jolchotro, Madhupur, Tangail · Treasury &amp; Cash Desk
                   </div>
-                  <div className="text-[9px] text-slate-500 uppercase tracking-wider">{t('Council Counter-Seal', 'সভাপতি / নিরীক্ষা সিল')}</div>
+                  <div className="inline-block mt-1.5 px-3 py-0.5 rounded-full border border-emerald-900/30 bg-emerald-50 text-[10px] text-emerald-950 font-bold tracking-wide uppercase">
+                    {t('Official Cashier Receipt / Voucher', 'অফিসিয়াল ক্যাশিয়ার রসিদ / ভাউচার')}
+                  </div>
                 </div>
-              </div>
 
-              {/* Footer Notice & Tear Line */}
-              <div className="pt-4 text-center space-y-1 text-[9.5px] text-slate-500 border-t border-slate-200 mt-3">
-                <div className="font-bold tracking-widest text-slate-700">*** THANK YOU ***</div>
-                <div>{t('Please retain this computer-generated receipt for official verification.', 'দয়া করে ভবিষ্যৎ হিসাব নিরীক্ষার জন্য এই রসিদ সংরক্ষণ করুন।')}</div>
-                <div className="font-mono tracking-widest text-slate-400 pt-1">
-                  - - - - - - - - - - - - - - - - - - - - - - - -
+                {/* Receipt / Invoice Metadata */}
+                <div className={`py-3 border-b border-dashed border-slate-300 ${
+                  receiptFormat === 'A4' ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 py-4 text-xs' : 'space-y-1 text-[11px]'
+                }`}>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-slate-600 font-bold">{t('MEMO / VOUCHER NO:', 'ভাউচার / মেমো নং:')}</span>
+                    <span className="font-mono font-black text-slate-950">
+                      {selectedVoucher.voucherNo || selectedVoucher.id}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-slate-600 font-semibold">{t('DATE:', 'তারিখ:')}</span>
+                    <span className="font-semibold text-slate-900">{selectedVoucher.date}</span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-slate-600 font-semibold">
+                      {selectedVoucher.type === 'Inflow' ? t('RECEIVED FROM:', 'আদায় / জমাকারী:') : t('PAID TO / PAYEE:', 'প্রাপক / প্রদানকারী:')}
+                    </span>
+                    <span className="font-bold text-slate-950 text-right">{selectedVoucher.donorOrBeneficiary}</span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-slate-600 font-semibold">{t('CASHIER / OPERATOR:', 'ক্যাশিয়ার:')}</span>
+                    <span className="font-semibold text-slate-900 text-right">
+                      {resolveRoleStampedActor(members, selectedVoucher.recordedBy, selectedVoucher.recordedByUid, 'Treasury Desk')}
+                    </span>
+                  </div>
+                  <div className={`flex justify-between items-center gap-2 pt-1 ${
+                    receiptFormat === 'A4' ? 'sm:col-span-2 border-t border-slate-200/80 pt-2 mt-0.5' : ''
+                  }`}>
+                    <span className="text-slate-600 font-semibold">{t('TXN TYPE:', 'লেনদেনের ধরন:')}</span>
+                    <span className={`px-2.5 py-0.5 text-[10px] font-black uppercase rounded ${
+                      selectedVoucher.type === 'Inflow'
+                        ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
+                        : 'bg-rose-100 text-rose-950 border border-rose-300'
+                    }`}>
+                      {selectedVoucher.type === 'Inflow' ? t('CASH INFLOW / RECEIPT (+)', 'জমা / চাঁদা গ্রহণ (+)') : t('CASH OUTFLOW / EXPENSE (-)', 'ব্যয় / খরচ ভাউচার (-)')}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Itemized Table */}
+                <div className={`py-3 border-b-2 ${
+                  receiptFormat === 'A4' ? 'border-slate-800 py-4' : 'border-dashed border-slate-400'
+                }`}>
+                  <table className={`w-full text-left border-collapse ${
+                    receiptFormat === 'A4' ? 'text-xs' : 'text-[11px]'
+                  }`}>
+                    <thead>
+                      <tr className="border-b-2 border-slate-400 text-[10.5px] uppercase font-bold text-slate-800">
+                        <th className="py-1.5 pr-2">{t('Item / Purpose', 'বিবরণ')}</th>
+                        <th className="py-1.5 px-2 text-center">{t('Category', 'খাত')}</th>
+                        <th className="py-1.5 pl-2 text-right">{t('Amount (৳)', 'পরিমাণ (৳)')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-b border-slate-200">
+                        <td className="py-2.5 pr-2 font-semibold text-slate-950 leading-snug">
+                          {t(selectedVoucher.title, selectedVoucher.titleBn)}
+                        </td>
+                        <td className="py-2.5 px-2 text-center text-[11px] text-slate-700 font-medium">
+                          {selectedVoucher.category}
+                        </td>
+                        <td className="py-2.5 pl-2 text-right font-mono font-black text-slate-950">
+                          ৳ {selectedVoucher.amount.toLocaleString()}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Subtotal & Grand Total */}
+                <div className={`py-3 border-b border-dashed border-slate-300 space-y-1.5 ${
+                  receiptFormat === 'A4' ? 'text-xs py-4' : 'text-[11px]'
+                }`}>
+                  <div className="flex justify-between items-center text-slate-700">
+                    <span>{t('Subtotal:', 'উপ-মোট:')}</span>
+                    <span className="font-mono font-semibold">৳ {selectedVoucher.amount.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-slate-700">
+                    <span>{t('Processing / Fee:', 'ফি / কর্তন:')}</span>
+                    <span className="font-mono font-semibold">৳ 0.00</span>
+                  </div>
+                  <div className="flex justify-between items-center pt-2 border-t border-slate-500 font-black text-sm sm:text-base text-slate-950">
+                    <span className="tracking-tight uppercase">{t('GRAND TOTAL:', 'সর্বমোট টাকা:')}</span>
+                    <span className="font-mono text-base sm:text-lg tracking-tight">
+                      ৳ {selectedVoucher.amount.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {selectedVoucher.notes && (
+                  <div className="py-2.5 text-[11px] text-slate-700 italic border-b border-dashed border-slate-300">
+                    <strong className="not-italic text-slate-900">{t('Remarks / Notes:', 'মন্তব্য:')}</strong> {selectedVoucher.notes}
+                  </div>
+                )}
+
+                {/* Signature Blocks */}
+                <div className={`grid grid-cols-2 gap-6 text-[10.5px] text-center ${
+                  receiptFormat === 'A4' ? 'pt-12 pb-2' : 'pt-7'
+                }`}>
+                  <div className="border-t border-slate-500 pt-1.5">
+                    <div className="font-bold text-slate-950">
+                      {resolveRoleStampedActor(members, selectedVoucher.recordedBy, selectedVoucher.recordedByUid, 'Treasurer / Cashier')}
+                    </div>
+                    <div className="text-[9.5px] text-slate-600 uppercase tracking-wider mt-0.5">{t('Cashier / Treasury Desk', 'কোষাধ্যক্ষ / ক্যাশিয়ার')}</div>
+                  </div>
+                  <div className="border-t border-slate-500 pt-1.5">
+                    <div className="font-bold text-slate-950">
+                      {resolvePresidentName(members, t('Council President', 'সভাপতি'))}
+                    </div>
+                    <div className="text-[9.5px] text-slate-600 uppercase tracking-wider mt-0.5">{t('Council Counter-Seal', 'সভাপতি / নিরীক্ষা সিল')}</div>
+                  </div>
+                </div>
+
+                {/* Footer Notice */}
+                <div className="pt-4 text-center space-y-1 text-[10px] text-slate-600 border-t border-slate-200 mt-4">
+                  <div className="font-bold tracking-widest text-emerald-950 uppercase">Salmikkhang Village Youth Community · Official Record</div>
+                  <div>{t('Please retain this computer-generated receipt for official verification.', 'দয়া করে ভবিষ্যৎ হিসাব নিরীক্ষার জন্য এই রসিদ সংরক্ষণ করুন।')}</div>
+                  <div className="text-[9.5px] font-mono text-slate-500 pt-0.5">
+                    salmikkhang.vercel.app
+                  </div>
                 </div>
               </div>
             </div>

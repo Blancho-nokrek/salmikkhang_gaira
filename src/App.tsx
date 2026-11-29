@@ -7,7 +7,6 @@ import { PWAInstallModal, OfflineIndicator } from './components/PWAInstallBanner
 import { ScrollRuler } from './components/ScrollRuler';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { CheckCircle, Info, AlertTriangle } from 'lucide-react';
-import natureBgImg from './assets/images/nature_glass_bg_1794467445710.jpg';
 
 const loadMemberPortal = () => import('./components/MemberPortal');
 const loadAdminDashboard = () => import('./components/AdminDashboard');
@@ -89,14 +88,16 @@ const MainApp: React.FC = () => {
       
       {/* Background Nature Glassmorphism Layer (GPU-isolated, zero live blur filters) */}
       <div
-        className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
+        className="fixed inset-0 pointer-events-none z-0 overflow-hidden no-print"
         style={{ contain: 'strict', transform: 'translateZ(0)' }}
       >
-        {/* Full Cinematic Nature Landscape */}
-        <div 
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: `url(${settings.siteBackground || natureBgImg})` }}
-        />
+        {/* Uploaded Website Background (shown only when uploaded) */}
+        {settings.siteBackground && (
+          <div
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+            style={{ backgroundImage: `url(${settings.siteBackground})` }}
+          />
+        )}
 
         {/* Atmosphere: crisp bright veil in light mode for black text contrast, deep forest depth in dark mode */}
         <div className="absolute inset-0 bg-gradient-to-b from-sky-100/80 via-white/75 to-emerald-50/85 dark:from-[#021210]/80 dark:via-[#06281f]/75 dark:to-[#021210]/92" />

@@ -27,8 +27,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 
-// Hero background & logo images
-import heroBg from '../assets/images/hero_community_landscape_1794424784970.jpg';
+// Logo image
 import logoImg from '../assets/images/logo.png';
 
 interface PublicWebsiteProps {
@@ -150,7 +149,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
         id="home"
         className="relative min-h-[440px] sm:min-h-[540px] lg:min-h-[600px] flex items-center bg-emerald-950 text-white overflow-hidden"
         style={{
-          backgroundImage: `linear-gradient(105deg, rgba(5,28,21,0.93) 0%, rgba(9,42,32,0.86) 55%, rgba(8,38,28,0.58) 100%), url(${settings.heroBackground || heroBg})`,
+          backgroundImage: settings.heroBackground
+            ? `linear-gradient(105deg, rgba(5,28,21,0.93) 0%, rgba(9,42,32,0.86) 55%, rgba(8,38,28,0.58) 100%), url(${settings.heroBackground})`
+            : 'linear-gradient(115deg, #022c22 0%, #064e3b 52%, #047857 100%)',
           backgroundSize: 'cover',
           backgroundPosition: 'center 45%'
         }}

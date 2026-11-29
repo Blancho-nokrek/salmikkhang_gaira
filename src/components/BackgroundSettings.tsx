@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { Upload, RotateCcw } from 'lucide-react';
+import { Upload, Trash2, ImagePlus } from 'lucide-react';
 import { useCommunity } from '../context/CommunityContext';
 import { compressImage } from '../lib/imageUpload';
-import defaultHero from '../assets/images/hero_community_landscape_1794424784970.jpg';
-import defaultSite from '../assets/images/nature_glass_bg_1794467445710.jpg';
 
 type Key = 'heroBackground' | 'siteBackground';
 
@@ -15,16 +13,14 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
   const { t, settings, updateSettings, showToast } = useCommunity();
   const [busy, setBusy] = useState<Key | null>(null);
 
-  const fields: { key: Key; fallback: string; title: string; desc: string }[] = [
+  const fields: { key: Key; title: string; desc: string }[] = [
     {
       key: 'heroBackground',
-      fallback: defaultHero,
       title: t('Home Page Banner Background', 'হোম পেজ ব্যানার ব্যাকগ্রাউন্ড'),
       desc: t('The picture behind the big title at the top of the home page.', 'হোম পেজের উপরের বড় শিরোনামের পেছনের ছবি।'),
     },
     {
       key: 'siteBackground',
-      fallback: defaultSite,
       title: t('Whole Website Background', 'পুরো ওয়েবসাইটের ব্যাকগ্রাউন্ড'),
       desc: t('The fixed picture behind every page and section.', 'প্রতিটি পেজ ও সেকশনের পেছনের স্থির ছবি।'),
     },
@@ -39,7 +35,7 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
       const dataUrl = await compressImage(file, 1280, 350_000);
       await updateSettings({ [key]: dataUrl } as any);
       showToast(
-        t('Previous photo automatically deleted and new background saved.', 'আগের ছবিটি স্বয়ংক্রিয়ভাবে মুছে নতুন ব্যাকগ্রাউন্ড সংরক্ষিত হয়েছে।'),
+        t('Uploaded background saved.', 'আপলোড করা ব্যাকগ্রাউন্ড সংরক্ষিত হয়েছে।'),
         'success'
       );
     } catch {
@@ -49,14 +45,14 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
     }
   };
 
-  const reset = async (key: Key) => {
+  const removePhoto = async (key: Key) => {
     if (readOnly) return;
     setBusy(key);
     try {
       await updateSettings({ [key]: undefined } as any);
-      showToast(t('Uploaded photo deleted and default background restored.', 'আপলোড করা ছবিটি মুছে ডিফল্ট ব্যাকগ্রাউন্ড ফেরানো হয়েছে।'), 'info');
+      showToast(t('Uploaded photo removed.', 'আপলোড করা ছবিটি মুছে ফেলা হয়েছে।'), 'info');
     } catch {
-      showToast(t('Could not restore default background.', 'ডিফল্ট ব্যাকগ্রাউন্ড ফেরানো যায়নি।'), 'warning');
+      showToast(t('Could not remove photo.', 'ছবিটি মুছে ফেলা যায়নি।'), 'warning');
     } finally {
       setBusy(null);
     }
@@ -70,8 +66,8 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
         </h3>
         <p className="text-xs text-slate-800 dark:text-slate-400 mt-0.5">
           {t(
-            'Upload a photo to replace a background. The previous photo is automatically deleted and replaced immediately.',
-            'নতুন ছবি আপলোড করলে আগের ছবিটি স্বয়ংক্রিয়ভাবে ডিলিট হয়ে নতুন ব্যাকগ্রাউন্ড সাথে সাথে কার্যকর হবে।'
+            'Upload your own photo for each background. Uploading a new photo replaces the previous one immediately.',
+            'ব্যাকগ্রাউন্ডের জন্য আপনার পছন্দের ছবি আপলোড করুন। নতুন ছবি আপলোড করলে আগেরটি সাথে সাথে পরিবর্তিত হবে।'
           )}
         </p>
       </div>
@@ -81,41 +77,62 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
           const current = settings[f.key];
           return (
             <div key={f.key} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-800/40 p-3 space-y-3 min-w-0">
-              <div className="relative">
-                <img
-                  key={current ? `${f.key}-custom-${current.slice(-24)}` : `${f.key}-default`}
-                  src={current || f.fallback}
-                  alt={f.title}
-                  className="w-full aspect-video object-cover rounded-xl border border-slate-200 dark:border-slate-700"
-                />
-                <span className={`absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs ${
-                  current
-                    ? 'bg-emerald-700/90 text-white'
-                    : 'bg-slate-900/75 text-slate-100'
+              {current ? (
+                <div className="relative">
+                  <img
+                    key={`${f.key}-custom-${current.slice(-24)}`}
+                    src={current}
+                    alt={f.title}
+                    className="w-full aspect-video object-cover rounded-xl border border-slate-200 dark:border-slate-700"
+                  />
+                  <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs bg-emerald-700/90 text-white">
+                    {t('Uploaded Photo', 'আপলোড করা ছবি')}
+                  </span>
+                </div>
+              ) : (
+                <label className={`w-full aspect-video rounded-xl border-2 border-dashed border-emerald-400/50 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-slate-900/40 flex flex-col items-center justify-center gap-2 text-center p-4 transition-colors ${
+                  readOnly ? 'opacity-70 cursor-default' : 'cursor-pointer hover:border-emerald-500 hover:bg-emerald-500/10'
                 }`}>
-                  {current ? t('Custom Uploaded', 'কাস্টম ছবি') : t('Default Image', 'ডিফল্ট ছবি')}
-                </span>
-              </div>
+                  <div className="p-2.5 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300">
+                    <ImagePlus className="w-6 h-6" />
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    {t('Upload Photo', 'ছবি আপলোড করুন')}
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {t('No photo uploaded yet', 'এখনো কোনো ছবি আপলোড করা হয়নি')}
+                  </div>
+                  {!readOnly && (
+                    <input type="file" accept="image/*" className="hidden" onChange={e => void handleFile(f.key, e)} disabled={busy !== null} />
+                  )}
+                </label>
+              )}
+
               <div>
                 <div className="font-bold text-xs text-slate-950 dark:text-slate-100">{f.title}</div>
                 <div className="text-[11px] text-slate-800 dark:text-slate-400 mt-0.5">{f.desc}</div>
               </div>
+
               {!readOnly && (
                 <div className="flex flex-wrap gap-2">
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
-                    {busy === f.key ? t('Working...', 'অপেক্ষা করুন...') : t('Upload new photo', 'নতুন ছবি আপলোড')}
+                    {busy === f.key
+                      ? t('Working...', 'অপেক্ষা করুন...')
+                      : current
+                      ? t('Change photo', 'ছবি পরিবর্তন করুন')
+                      : t('Upload photo', 'ছবি আপলোড করুন')}
                     <input type="file" accept="image/*" className="hidden" onChange={e => void handleFile(f.key, e)} disabled={busy !== null} />
                   </label>
                   {current && (
                     <button
                       type="button"
                       disabled={busy !== null}
-                      onClick={() => void reset(f.key)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl"
+                      onClick={() => void removePhoto(f.key)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 text-xs font-bold rounded-xl cursor-pointer"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      {t('Delete & use default', 'আগের ছবি মুছে ডিফল্ট দিন')}
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {t('Remove photo', 'ছবি মুছুন')}
                     </button>
                   )}
                 </div>

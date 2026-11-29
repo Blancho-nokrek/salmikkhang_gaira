@@ -23,14 +23,9 @@ const BOOTSTRAP_ADMIN_EMAILS = new Set([
   'blanchonokreksk@gmail.com',
 ]);
 
-const PRIMARY_PROJECT_ID = 'fifth-chassis-zct7q';
-const PRIMARY_DATABASE_ID = 'ai-studio-salmikkhanggaira-553f112d-8a98-4028-ba5f-1cdd71bd2af9';
-
 function loadAllowedFirebaseProjects(): { projectIds: Set<string>; firestoreTargets: { projectId: string; databaseId: string }[] } {
-  const projectIds = new Set<string>([PRIMARY_PROJECT_ID]);
-  const firestoreTargets: { projectId: string; databaseId: string }[] = [
-    { projectId: PRIMARY_PROJECT_ID, databaseId: PRIMARY_DATABASE_ID },
-  ];
+  const projectIds = new Set<string>();
+  const firestoreTargets: { projectId: string; databaseId: string }[] = [];
 
   try {
     const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
@@ -40,19 +35,24 @@ function loadAllowedFirebaseProjects(): { projectIds: Set<string>; firestoreTarg
     };
     if (raw.projectId) {
       projectIds.add(raw.projectId);
-      if (raw.firestoreDatabaseId) {
-        firestoreTargets.unshift({
-          projectId: raw.projectId,
-          databaseId: raw.firestoreDatabaseId,
-        });
-      }
+      firestoreTargets.push({
+        projectId: raw.projectId,
+        databaseId: raw.firestoreDatabaseId || '(default)',
+      });
     }
   } catch {
-    // Fallback to primary project ID
+    // Fallback to env project ID if config file is unavailable
   }
 
   if (process.env.VITE_FIREBASE_PROJECT_ID) {
-    projectIds.add(process.env.VITE_FIREBASE_PROJECT_ID.trim());
+    const envProjectId = process.env.VITE_FIREBASE_PROJECT_ID.trim();
+    projectIds.add(envProjectId);
+    if (!firestoreTargets.some((t) => t.projectId === envProjectId)) {
+      firestoreTargets.push({
+        projectId: envProjectId,
+        databaseId: '(default)',
+      });
+    }
   }
 
   return { projectIds, firestoreTargets };

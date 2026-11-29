@@ -1375,7 +1375,7 @@ export const AdminDashboard: React.FC = () => {
                                 ? 'bg-amber-100 text-amber-950'
                                 : req.status === 'Approved'
                                 ? 'bg-emerald-100 text-emerald-950'
-                                : 'bg-slate-200 text-slate-800'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200'
                             }`}>
                               {req.status}
                             </span>
@@ -2577,7 +2577,7 @@ export const AdminDashboard: React.FC = () => {
                       className="w-full h-44 object-cover"
                     />
                     <div className="absolute inset-0 bg-black/35 sm:bg-black/40 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                      <label className="px-3 py-1.5 bg-white text-slate-900 rounded-lg text-xs font-bold cursor-pointer hover:bg-slate-100 shadow-md flex items-center gap-1.5">
+                      <label className="px-3 py-1.5 !bg-white !text-slate-900 rounded-lg text-xs font-bold cursor-pointer hover:bg-slate-100 shadow-md flex items-center gap-1.5">
                         <Upload className="w-3.5 h-3.5" />
                         <span>{t('Change Photo', 'ছবি পরিবর্তন')}</span>
                         <input
