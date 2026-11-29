@@ -346,6 +346,39 @@ export async function fsDelete(path: string) {
   }
 }
 
+export function buildBootstrapMemberRecord(
+  email: string,
+  options?: {
+    id?: string;
+    memberNo?: string;
+    uid?: string;
+    displayName?: string;
+    avatar?: string;
+  }
+): Member {
+  const emailLower = email.trim().toLowerCase();
+  const safeSlug = sanitizeId(emailLower.split('@')[0] || 'admin').toLowerCase();
+  const id = options?.id || `m-admin-${safeSlug}`;
+  return {
+    id,
+    memberNo: options?.memberNo || 'SMK-2026-001',
+    name: options?.displayName?.trim() || 'Blancho Nokrek',
+    email: emailLower,
+    phone: '',
+    role: 'Admin',
+    status: 'Active',
+    village: 'Gaira',
+    bloodGroup: 'O+',
+    skills: ['Community Leadership', 'Organization'],
+    interests: ['Village Development', 'Youth Empowerment'],
+    joinDate: '2026-01-01',
+    avatar: options?.avatar || '',
+    bio: 'Verified Salmikkhang Youth Council Administrator.',
+    ownerEmail: emailLower,
+    ...(options?.uid ? { ownerUid: options.uid } : {}),
+  };
+}
+
 export async function seedInitialFirestoreIfEmpty(seed: {
   settings: CommunitySettings;
 }): Promise<boolean> {
@@ -355,12 +388,40 @@ export async function seedInitialFirestoreIfEmpty(seed: {
     const existingSettings = await getDoc(doc(db, 'settings', 'main'));
     if (existingSettings.exists()) return false;
 
+    const currentEmail = (auth.currentUser?.email || BOOTSTRAP_ADMIN_EMAIL).toLowerCase();
+    const blanchoMember = buildBootstrapMemberRecord('blanchonokreksk@gmail.com', {
+      id: 'm-admin-blanchonokreksk',
+      memberNo: 'SMK-2026-001',
+      uid: currentEmail === 'blanchonokreksk@gmail.com' ? uid : undefined,
+      displayName:
+        currentEmail === 'blanchonokreksk@gmail.com'
+          ? auth.currentUser?.displayName || 'Blancho Nokrek'
+          : 'Blancho Nokrek',
+      avatar:
+        currentEmail === 'blanchonokreksk@gmail.com'
+          ? auth.currentUser?.photoURL || ''
+          : '',
+    });
+
     const batch = writeBatch(db);
     batch.set(doc(db, 'settings', 'main'), toSettingsMainPayload(seed.settings));
     batch.set(doc(db, 'admins', uid), {
       uid,
-      email: (auth.currentUser?.email || BOOTSTRAP_ADMIN_EMAIL).toLowerCase(),
+      email: currentEmail,
       grantedBy: 'bootstrap',
+    });
+    batch.set(doc(db, 'members', blanchoMember.id), toMemberPublicPayload(blanchoMember));
+    batch.set(
+      doc(db, 'members', blanchoMember.id, 'private', 'contact'),
+      toMemberPrivatePayload(blanchoMember)
+    );
+    batch.set(doc(db, 'roleGrants', 'blanchonokreksk@gmail.com'), {
+      email: 'blanchonokreksk@gmail.com',
+      role: 'Admin',
+      memberId: blanchoMember.id,
+      memberName: blanchoMember.name,
+      status: 'Active',
+      updatedAt: new Date().toISOString(),
     });
 
     await batch.commit();
@@ -371,6 +432,68 @@ export async function seedInitialFirestoreIfEmpty(seed: {
       return false;
     }
     handleFirestoreError(err, OperationType.WRITE, 'seedInitialFirestoreIfEmpty');
+  }
+}
+
+export async function ensureBootstrapAdminDirectoryRecords(options?: {
+  activeUid?: string;
+  activeEmail?: string;
+  displayName?: string;
+  avatar?: string;
+}): Promise<boolean> {
+  const uid = options?.activeUid || auth.currentUser?.uid;
+  if (!uid) return false;
+  const activeEmail = (options?.activeEmail || auth.currentUser?.email || '').trim().toLowerCase();
+  const targetEmail = 'blanchonokreksk@gmail.com';
+  const memberId = 'm-admin-blanchonokreksk';
+
+  try {
+    const memberRef = doc(db, 'members', memberId);
+    const existingMember = await getDoc(memberRef);
+    const isBlanchoActive = activeEmail === targetEmail;
+
+    if (!existingMember.exists()) {
+      const record = buildBootstrapMemberRecord(targetEmail, {
+        id: memberId,
+        memberNo: 'SMK-2026-001',
+        uid: isBlanchoActive ? uid : undefined,
+        displayName: isBlanchoActive ? options?.displayName || 'Blancho Nokrek' : 'Blancho Nokrek',
+        avatar: isBlanchoActive ? options?.avatar || '' : '',
+      });
+      const batch = writeBatch(db);
+      batch.set(memberRef, toMemberPublicPayload(record));
+      batch.set(doc(db, 'members', memberId, 'private', 'contact'), toMemberPrivatePayload(record));
+      batch.set(doc(db, 'roleGrants', targetEmail), {
+        email: targetEmail,
+        role: 'Admin',
+        memberId,
+        memberName: record.name,
+        status: 'Active',
+        updatedAt: new Date().toISOString(),
+      });
+      await batch.commit();
+      return true;
+    }
+
+    const existingGrant = await getDoc(doc(db, 'roleGrants', targetEmail));
+    if (!existingGrant.exists()) {
+      const data = existingMember.data();
+      await setDoc(doc(db, 'roleGrants', targetEmail), {
+        email: targetEmail,
+        role: clampStr(data?.role, 80, 'Admin'),
+        memberId,
+        memberName: clampStr(data?.name, 120, 'Blancho Nokrek'),
+        status: data?.status === 'Inactive' ? 'Inactive' : 'Active',
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    return false;
+  } catch (err) {
+    if (isFirestoreConnectivityOrQuotaError(err)) {
+      return false;
+    }
+    console.warn('Could not ensure bootstrap admin directory record:', err);
+    return false;
   }
 }
 

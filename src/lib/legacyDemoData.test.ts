@@ -46,11 +46,13 @@ test('filterOutLegacyDemoItems and filterOutLegacyDemoMembers preserve uploaded 
 
   const members = filterOutLegacyDemoMembers([
     { id: 'm-0', email: 'salmikkhang@gmail.com' },
+    { id: 'm-admin-blanchonokreksk', email: 'blanchonokreksk@gmail.com' },
     { id: 'm-2', email: 'subrata.cashier@example.com' },
     { id: 'm-1763999999999', email: 'member@gmail.com' },
   ]);
   assert.deepEqual(members, [
     { id: 'm-0', email: 'salmikkhang@gmail.com' },
+    { id: 'm-admin-blanchonokreksk', email: 'blanchonokreksk@gmail.com' },
     { id: 'm-1763999999999', email: 'member@gmail.com' },
   ]);
 });

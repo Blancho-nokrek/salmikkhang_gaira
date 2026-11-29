@@ -57,6 +57,7 @@ import {
   fsSet,
   fsDelete,
   seedInitialFirestoreIfEmpty,
+  ensureBootstrapAdminDirectoryRecords,
   purgeLegacyDemoFirestoreData,
   syncMemberRoleGrant,
   removeMemberRoleGrant,
@@ -651,6 +652,12 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             console.warn('Could not link admins doc for UID:', err);
           }
         }
+        await ensureBootstrapAdminDirectoryRecords({
+          activeUid: user.uid,
+          activeEmail: emailLower,
+          displayName: user.displayName || undefined,
+          avatar: user.photoURL || undefined,
+        });
       }
 
       // 2. Link user.uid onto matching members/{memberId} and members/{memberId}/private/contact
