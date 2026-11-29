@@ -841,8 +841,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (err?.code === 'auth/unauthorized-domain') {
           setAuthError(
             t(
-              `This domain (${host}) is not authorized for Google Sign-In. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`,
-              `এই ডোমেইন (${host}) Google লগইনের জন্য অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ "${host}" যুক্ত করুন।`
+              `This domain (${host}) is not authorized for Google Sign-In in Firebase project "${ACTIVE_FIREBASE_PROJECT_ID}". Add "${host}" in Firebase Console (${ACTIVE_FIREBASE_PROJECT_ID}) → Authentication → Settings → Authorized domains.`,
+              `এই ডোমেইন (${host}) Firebase প্রজেক্ট "${ACTIVE_FIREBASE_PROJECT_ID}"-এ Google লগইনের জন্য অনুমোদিত নয়। Firebase Console (${ACTIVE_FIREBASE_PROJECT_ID}) → Authentication → Settings → Authorized domains-এ "${host}" যুক্ত করুন।`
             )
           );
         } else if (err?.code) {
@@ -1539,8 +1539,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const host = typeof window !== 'undefined' ? window.location.hostname : '';
     if (code === 'auth/unauthorized-domain') {
       return t(
-        `Domain "${host}" is not authorized for Google Sign-In. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`,
-        `ডোমেইন "${host}" Google লগইনের জন্য অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ "${host}" যুক্ত করুন।`
+        `Domain "${host}" is not authorized for Google Sign-In in Firebase project "${ACTIVE_FIREBASE_PROJECT_ID}". Add "${host}" in Firebase Console (${ACTIVE_FIREBASE_PROJECT_ID}) → Authentication → Settings → Authorized domains, or connect Vercel env vars to your target project.`,
+        `ডোমেইন "${host}" Firebase প্রজেক্ট "${ACTIVE_FIREBASE_PROJECT_ID}"-এ Google লগইনের জন্য অনুমোদিত নয়। Firebase Console (${ACTIVE_FIREBASE_PROJECT_ID}) → Authentication → Settings → Authorized domains-এ "${host}" যুক্ত করুন, অথবা আপনার আসল প্রজেক্টের VITE_FIREBASE_* env var সেট করুন।`
       );
     }
     if (code === 'auth/popup-blocked') {
