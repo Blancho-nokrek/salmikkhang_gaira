@@ -21,12 +21,15 @@ import {
   auth,
   db,
   googleProvider,
+  ACTIVE_FIREBASE_PROJECT_ID,
   BOOTSTRAP_ADMIN_EMAIL,
   isBootstrapAdminEmail,
   OperationType,
   handleFirestoreError,
   isFirestoreConnectivityOrQuotaError,
 } from '../lib/firebase';
+import { detectEmbeddedIframe } from '../lib/firebaseTransport';
+import { classifyGoogleAuthError } from '../lib/googleAuthFlow';
 import { hydrateMemberStatus, normalizeMemberStatus } from '../lib/memberStatus';
 import {
   nextSequentialCode,
@@ -58,10 +61,18 @@ import {
   fsDelete,
   seedInitialFirestoreIfEmpty,
   ensureBootstrapAdminDirectoryRecords,
+  restorePublicSnapshotToFirestore,
+  importBackupBundleToFirestore,
   purgeLegacyDemoFirestoreData,
   syncMemberRoleGrant,
   removeMemberRoleGrant,
 } from '../lib/firestoreSync';
+import {
+  fetchPreviousDbPublicSnapshot,
+  parseBackupImportBundle,
+  PREVIOUS_FIREBASE_PROJECT_ID,
+  type PreviousDbPublicSnapshot,
+} from '../lib/legacyDbSync';
 import {
   filterOutLegacyDemoItems,
   filterOutLegacyDemoMembers,
@@ -146,6 +157,8 @@ interface CommunityContextType {
   // Firebase Auth Session
   firebaseUser: User | null;
   authLoading: boolean;
+  authPopupPending: boolean;
+  authPopupBlockedInFrame: boolean;
   authError: string | null;
   clearAuthError: () => void;
   memberAccessNotice: MemberAccessNotice | null;
@@ -265,6 +278,8 @@ interface CommunityContextType {
   deleteDiscussionPost: (id: string) => void;
 
   updateSettings: (newSettings: Partial<CommunitySettings>) => Promise<void>;
+  restoreFromPreviousDatabase: () => Promise<void>;
+  importDataJSON: (file: File) => Promise<void>;
   resetAllData: () => void;
   exportDataJSON: () => void;
 
@@ -295,9 +310,9 @@ const initialSettings: CommunitySettings = {
   nameBn: 'সালমিকখাং গ্রাম যুব কমিউনিটি',
   village: 'Gaira, Jolchotro',
   address: 'Gaira, Jolchotro, Madhupur, Tangail, Bangladesh',
-  phone: '',
-  email: '',
-  facebookUrl: '',
+  phone: '+880 1314863189',
+  email: 'salmikkhang@gmail.com',
+  facebookUrl: 'https://www.facebook.com/profile.php?id=61586750752469',
   whatsapp: '',
   fontStyle: 'editorial',
   motto: 'Together for a greener, kinder and stronger village',
@@ -355,6 +370,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Firebase Auth State
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [authPopupPending, setAuthPopupPending] = useState<boolean>(false);
+  const [authPopupBlockedInFrame, setAuthPopupBlockedInFrame] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [memberAccessNotice, setMemberAccessNotice] = useState<MemberAccessNotice | null>(null);
   const [adminAccessWarning, setAdminAccessWarning] = useState<AdminAccessWarning | null>(null);
@@ -365,8 +382,12 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [grantedMemberId, setGrantedMemberId] = useState<string | null>(null);
   const firestoreSeededRef = useRef<boolean>(false);
   const quotaOrOfflineNotifiedRef = useRef<boolean>(false);
+  const googleSignInPromiseRef = useRef<Promise<boolean> | null>(null);
 
-  const clearAuthError = () => setAuthError(null);
+  const clearAuthError = () => {
+    setAuthError(null);
+    setAuthPopupBlockedInFrame(false);
+  };
   const clearMemberAccessNotice = () => setMemberAccessNotice(null);
   const clearAdminAccessWarning = () => setAdminAccessWarning(null);
 
@@ -385,6 +406,10 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [settingsMain, setSettingsMain] = useState<CommunitySettings>(initialSettings);
   const [heroBgAsset, setHeroBgAsset] = useState<string | undefined>(undefined);
   const [siteBgAsset, setSiteBgAsset] = useState<string | undefined>(undefined);
+  const [activeDbSeeded, setActiveDbSeeded] = useState<boolean>(false);
+  const [previousDbFallback, setPreviousDbFallback] = useState<PreviousDbPublicSnapshot | null>(null);
+  const previousSnapshotFetchedRef = useRef<boolean>(false);
+  const previousSnapshotRef = useRef<PreviousDbPublicSnapshot | null>(null);
 
   // Phone Background Notification State
   const [deviceAlertsEnabled, setDeviceAlertsEnabled] = useState<boolean>(() =>
@@ -401,8 +426,22 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     seenAlertIdsRef.current = loadSeenAlertIds();
   }, []);
 
+  const effectiveSettingsMain: CommunitySettings =
+    !activeDbSeeded && previousDbFallback?.settings
+      ? { ...settingsMain, ...previousDbFallback.settings }
+      : settingsMain;
+
+  const effectiveEvents =
+    events.length > 0 || activeDbSeeded ? events : previousDbFallback?.events || [];
+  const effectiveNews =
+    news.length > 0 || activeDbSeeded ? news : previousDbFallback?.news || [];
+  const effectiveProjects =
+    projects.length > 0 || activeDbSeeded ? projects : previousDbFallback?.projects || [];
+  const effectiveGallery =
+    gallery.length > 0 || activeDbSeeded ? gallery : previousDbFallback?.gallery || [];
+
   const settings: CommunitySettings = {
-    ...settingsMain,
+    ...effectiveSettingsMain,
     ...(heroBgAsset ? { heroBackground: heroBgAsset } : {}),
     ...(siteBgAsset ? { siteBackground: siteBgAsset } : {}),
   };
@@ -857,10 +896,14 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           try {
             const didSeed = await seedInitialFirestoreIfEmpty({
               settings: initialSettings,
+              previousSnapshot: previousSnapshotRef.current ?? undefined,
             });
             if (didSeed) {
               showToast(
-                t('Cloud database initialized!', 'ক্লাউড ডেটাবেস সফলভাবে প্রস্তুত হয়েছে!'),
+                t(
+                  'Cloud database initialized with previous public records!',
+                  'আগের পাবলিক তথ্যসহ ক্লাউড ডেটাবেস সফলভাবে প্রস্তুত হয়েছে!'
+                ),
                 'success'
               );
             }
@@ -1014,10 +1057,24 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         (snap) => {
           if (snap.exists()) {
             firestoreSeededRef.current = true;
+            setActiveDbSeeded(true);
             const { heroBackground: _hb, siteBackground: _sb, ...cleanMain } = snap.data() as CommunitySettings;
             setSettingsMain(cleanMain);
           } else {
             firestoreSeededRef.current = false;
+            setActiveDbSeeded(false);
+            if (
+              !previousSnapshotFetchedRef.current &&
+              ACTIVE_FIREBASE_PROJECT_ID !== PREVIOUS_FIREBASE_PROJECT_ID
+            ) {
+              previousSnapshotFetchedRef.current = true;
+              void fetchPreviousDbPublicSnapshot(ACTIVE_FIREBASE_PROJECT_ID).then((snapshot) => {
+                if (snapshot && !disposed) {
+                  previousSnapshotRef.current = snapshot;
+                  setPreviousDbFallback(snapshot);
+                }
+              });
+            }
           }
           attachMediaListeners();
         },
@@ -1515,69 +1572,103 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       : t('Google sign-in failed. Please try again.', 'Google লগইন সফল হয়নি। আবার চেষ্টা করুন।');
   };
 
-  const loginWithGoogle = async (options?: { silentSuccessToast?: boolean; targetPortal?: 'member' | 'admin' }): Promise<boolean> => {
+  const loginWithGoogle = (options?: { silentSuccessToast?: boolean; targetPortal?: 'member' | 'admin' }): Promise<boolean> => {
+    if (googleSignInPromiseRef.current) {
+      return googleSignInPromiseRef.current;
+    }
+
     setAuthError(null);
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const user = result.user;
-      if (!user.emailVerified || !user.email) {
-        const msg = t('Please use a verified Google account.', 'যাচাইকৃত Google অ্যাকাউন্ট দিয়ে লগইন করুন।');
+    setAuthPopupBlockedInFrame(false);
+    setAuthPopupPending(true);
+
+    // Launch popup synchronously on user click before any async boundary
+    const popupPromise = signInWithPopup(auth, googleProvider);
+
+    const runner = (async () => {
+      try {
+        const result = await popupPromise;
+        const user = result.user;
+        if (!user.emailVerified || !user.email) {
+          const msg = t('Please use a verified Google account.', 'যাচাইকৃত Google অ্যাকাউন্ট দিয়ে লগইন করুন।');
+          setAuthError(msg);
+          showToast(msg, 'warning');
+          return false;
+        }
+        if (!options?.silentSuccessToast) {
+          showToast(
+            t(`Signed in as ${user.displayName || user.email}`, `${user.displayName || user.email} হিসেবে লগইন সফল হয়েছে`),
+            'success'
+          );
+        }
+        return true;
+      } catch (err: any) {
+        const isInIframe = detectEmbeddedIframe();
+        const plan = classifyGoogleAuthError(err, isInIframe);
+
+        if (plan.kind === 'cancelled_popup_request') {
+          showToast(
+            t(
+              'Previous sign-in request was replaced. Click once and allow popups to continue.',
+              'আগের লগইন অনুরোধটি বাতিল হয়েছে। এগিয়ে যেতে একবার ক্লিক করুন এবং পপআপ অনুমতি দিন।'
+            ),
+            'info'
+          );
+          return false;
+        }
+
+        if (plan.kind === 'popup_closed_by_user') {
+          showToast(t('Google sign-in popup was closed.', 'Google লগইন পপআপ বন্ধ করা হয়েছে।'), 'warning');
+          return false;
+        }
+
+        if (plan.kind === 'popup_blocked') {
+          if (plan.shouldShowOpenInNewTab) {
+            setAuthPopupBlockedInFrame(true);
+            const msg = t(
+              'Popup was blocked inside the preview frame (or by browser shields). Allow popups in your browser bar, or open this app in a full browser tab to sign in with Google.',
+              'প্রিভিউ ফ্রেম বা ব্রাউজার শিল্ডের কারণে পপআপ ব্লক হয়েছে। ব্রাউজার বার থেকে পপআপ অনুমতি দিন অথবা নিচের বাটনে ক্লিক করে নতুন ট্যাবে ওয়েবসাইটটি খুলে Google লগইন করুন।'
+            );
+            setAuthError(msg);
+            showToast(msg, 'warning');
+            return false;
+          }
+
+          if (plan.shouldTryRedirectFallback) {
+            try {
+              if (options?.targetPortal) {
+                try {
+                  sessionStorage.setItem('salmikkhang_pending_portal', options.targetPortal);
+                } catch {
+                  // Ignore storage quota errors
+                }
+              }
+              await signInWithRedirect(auth, googleProvider);
+              return false;
+            } catch (redirectErr: any) {
+              console.warn('Google redirect fallback warning:', redirectErr?.code || redirectErr);
+              const msg = formatAuthError(redirectErr);
+              setAuthError(msg);
+              showToast(msg, 'warning');
+              return false;
+            }
+          }
+        }
+
+        if (plan.shouldLogError) {
+          console.warn('Google sign-in failed:', plan.code || err);
+        }
+        const msg = formatAuthError(err);
         setAuthError(msg);
         showToast(msg, 'warning');
         return false;
+      } finally {
+        googleSignInPromiseRef.current = null;
+        setAuthPopupPending(false);
       }
-      if (!options?.silentSuccessToast) {
-        showToast(
-          t(`Signed in as ${user.displayName || user.email}`, `${user.displayName || user.email} হিসেবে লগইন সফল হয়েছে`),
-          'success'
-        );
-      }
-      return true;
-    } catch (err: any) {
-      console.error('Google sign-in error:', err);
-      const code = err?.code || '';
+    })();
 
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        showToast(t('Google sign-in popup was closed.', 'Google লগইন পপআপ বন্ধ করা হয়েছে।'), 'warning');
-        return false;
-      }
-
-      // Fallback when popups are blocked or unsupported
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-        const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
-        if (isInIframe) {
-          const msg = t(
-            'Popup was blocked inside the preview frame. Please allow popups in your browser address bar, or open this app in a full browser tab to sign in with Google.',
-            'প্রিভিউ ফ্রেমে পপআপ ব্লক হয়েছে। ব্রাউজারে পপআপ অনুমতি দিন অথবা নতুন ট্যাবে ওয়েবসাইটটি খুলে Google দিয়ে সাইন-ইন করুন।'
-          );
-          setAuthError(msg);
-          showToast(msg, 'warning');
-          return false;
-        }
-        try {
-          if (options?.targetPortal) {
-            try {
-              sessionStorage.setItem('salmikkhang_pending_portal', options.targetPortal);
-            } catch {
-              // Ignore storage quota errors
-            }
-          }
-          await signInWithRedirect(auth, googleProvider);
-          return false;
-        } catch (redirectErr: any) {
-          console.error('Google redirect fallback error:', redirectErr);
-          const msg = formatAuthError(redirectErr);
-          setAuthError(msg);
-          showToast(msg, 'warning');
-          return false;
-        }
-      }
-
-      const msg = formatAuthError(err);
-      setAuthError(msg);
-      showToast(msg, 'warning');
-      return false;
-    }
+    googleSignInPromiseRef.current = runner;
+    return runner;
   };
 
   const logoutGoogle = async () => {
@@ -3087,16 +3178,93 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     })();
   };
 
+  const restoreFromPreviousDatabase = async () => {
+    if (!isAdminLoggedIn) {
+      showToast(
+        t('Only Admin can restore database records.', 'শুধুমাত্র অ্যাডমিন ডেটাবেসের তথ্য পুনরুদ্ধার করতে পারবেন।'),
+        'warning'
+      );
+      return;
+    }
+    try {
+      const snapshot = await fetchPreviousDbPublicSnapshot(
+        ACTIVE_FIREBASE_PROJECT_ID === PREVIOUS_FIREBASE_PROJECT_ID
+          ? 'force-read'
+          : ACTIVE_FIREBASE_PROJECT_ID
+      );
+      if (!snapshot) {
+        showToast(
+          t(
+            'Could not load any records from the previous database.',
+            'আগের ডেটাবেস থেকে কোনো তথ্য পাওয়া যায়নি।'
+          ),
+          'warning'
+        );
+        return;
+      }
+      previousSnapshotRef.current = snapshot;
+      setPreviousDbFallback(snapshot);
+      const { settingsRestored, itemsRestored } = await restorePublicSnapshotToFirestore(snapshot, {
+        overwriteExistingSettings: true,
+      });
+      await ensureBootstrapAdminDirectoryRecords();
+      showToast(
+        t(
+          `Restored ${itemsRestored} public item(s)${settingsRestored ? ' and community settings' : ''} from the previous database!`,
+          `আগের ডেটাবেস থেকে ${itemsRestored}টি পাবলিক তথ্য${settingsRestored ? ' ও কমিউনিটি সেটিংস' : ''} সফলভাবে সংরক্ষণ হয়েছে!`
+        ),
+        'success'
+      );
+    } catch {
+      notifyCloudSyncFailure();
+    }
+  };
+
+  const importDataJSON = async (file: File) => {
+    if (!isAdminLoggedIn) {
+      showToast(
+        t('Only Admin can import backup JSON.', 'শুধুমাত্র অ্যাডমিন ব্যাকআপ JSON ইমপোর্ট করতে পারবেন।'),
+        'warning'
+      );
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsedJson = JSON.parse(text) as unknown;
+      const bundle = parseBackupImportBundle(parsedJson);
+      if (!bundle) {
+        showToast(
+          t('Invalid Salmikkhang backup JSON file.', 'অকার্যকর Salmikkhang ব্যাকআপ JSON ফাইল।'),
+          'warning'
+        );
+        return;
+      }
+      const { importedCount } = await importBackupBundleToFirestore(bundle);
+      showToast(
+        t(
+          `Imported ${importedCount} record(s) into the cloud database!`,
+          `ক্লাউড ডেটাবেসে ${importedCount}টি তথ্য সফলভাবে ইমপোর্ট হয়েছে!`
+        ),
+        'success'
+      );
+    } catch {
+      showToast(
+        t('Could not import JSON backup file.', 'JSON ব্যাকআপ ফাইল ইমপোর্ট করা যায়নি।'),
+        'warning'
+      );
+    }
+  };
+
   const exportDataJSON = () => {
     const bundle = {
       settings,
       members,
       joinRequests,
-      events,
-      news,
+      events: effectiveEvents,
+      news: effectiveNews,
       notifications,
-      projects,
-      gallery,
+      projects: effectiveProjects,
+      gallery: effectiveGallery,
       messages,
       discussions,
       funds,
@@ -3207,7 +3375,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     updateAppUnreadBadge(unreadCount);
 
     const candidates: CommunityAlertCandidate[] = [
-      ...news.map((item) => ({
+      ...effectiveNews.map((item) => ({
         id: `news:${item.id}`,
         kind: ((item.category || '').toLowerCase().includes('notice') ? 'notice' : 'news') as
           | 'notice'
@@ -3215,13 +3383,13 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         title: `Salmikkhang: ${t(item.title, item.titleBn || item.title)}`,
         body: t(item.summary || item.content || '', item.summaryBn || item.contentBn || item.summary || ''),
       })),
-      ...events.map((ev) => ({
+      ...effectiveEvents.map((ev) => ({
         id: `event:${ev.id}`,
         kind: 'event' as const,
         title: `Salmikkhang Event: ${t(ev.title, ev.titleBn || ev.title)}`,
         body: `${ev.date} · ${t(ev.location, ev.locationBn || ev.location)}`,
       })),
-      ...projects.map((proj) => ({
+      ...effectiveProjects.map((proj) => ({
         id: `project:${proj.id}`,
         kind: 'project' as const,
         title: `Salmikkhang Project: ${t(proj.title, proj.titleBn || proj.title)}`,
@@ -3249,7 +3417,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         void dispatchDeviceNotification(alert);
       });
     }
-  }, [news, events, projects, notifications, deviceAlertsEnabled, deviceNotificationPermission]);
+  }, [effectiveNews, effectiveEvents, effectiveProjects, notifications, deviceAlertsEnabled, deviceNotificationPermission]);
 
   return (
     <CommunityContext.Provider
@@ -3264,6 +3432,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setTheme,
         firebaseUser,
         authLoading,
+        authPopupPending,
+        authPopupBlockedInFrame,
         authError,
         clearAuthError,
         memberAccessNotice,
@@ -3297,13 +3467,13 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         assignMemberRole,
         members,
         joinRequests,
-        events,
-        news,
+        events: effectiveEvents,
+        news: effectiveNews,
         notifications,
         markNotificationAsRead,
         clearAllNotifications,
-        projects,
-        gallery,
+        projects: effectiveProjects,
+        gallery: effectiveGallery,
         messages,
         discussions,
         funds,
@@ -3347,6 +3517,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addDiscussionReply,
         deleteDiscussionPost,
         updateSettings,
+        restoreFromPreviousDatabase,
+        importDataJSON,
         resetAllData,
         exportDataJSON,
         deviceAlertsEnabled,

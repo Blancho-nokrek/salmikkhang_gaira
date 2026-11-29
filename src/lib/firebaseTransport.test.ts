@@ -74,4 +74,13 @@ test('resolveFirebaseClientConfig supports VITE_FIREBASE_DATABASE_ID and clean p
   );
   assert.equal(switched.apiKey, 'custom-key');
   assert.equal(switched.appId, '1:999:web:custom');
+
+  const defaulted = resolveFirebaseClientConfig(base, {
+    VITE_FIREBASE_PROJECT_ID: 'fifth-chassis-zct7q',
+    VITE_FIREBASE_DATABASE_ID: '(default)',
+  });
+  assert.equal(
+    defaulted.firestoreDatabaseId,
+    'ai-studio-salmikkhanggaira-553f112d-8a98-4028-ba5f-1cdd71bd2af9'
+  );
 });

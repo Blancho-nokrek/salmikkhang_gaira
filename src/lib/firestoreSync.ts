@@ -13,8 +13,14 @@ import {
   handleFirestoreError,
   isFirestoreConnectivityOrQuotaError,
   BOOTSTRAP_ADMIN_EMAIL,
+  ACTIVE_FIREBASE_PROJECT_ID,
 } from './firebase';
 import { encodeMemberStatusForFirestore } from './memberStatus';
+import {
+  fetchPreviousDbPublicSnapshot,
+  type BackupImportBundle,
+  type PreviousDbPublicSnapshot,
+} from './legacyDbSync';
 import {
   LEGACY_DEMO_DISCUSSION_IDS,
   LEGACY_DEMO_EVENT_IDS,
@@ -379,8 +385,166 @@ export function buildBootstrapMemberRecord(
   };
 }
 
+export async function restorePublicSnapshotToFirestore(
+  snapshot: PreviousDbPublicSnapshot,
+  options?: { overwriteExistingSettings?: boolean }
+): Promise<{ settingsRestored: boolean; itemsRestored: number }> {
+  let settingsRestored = false;
+  let itemsRestored = 0;
+
+  if (snapshot.settings) {
+    let shouldWriteSettings = Boolean(options?.overwriteExistingSettings);
+    if (!shouldWriteSettings) {
+      const existingSettings = await getDoc(doc(db, 'settings', 'main'));
+      shouldWriteSettings = !existingSettings.exists();
+    }
+    if (shouldWriteSettings) {
+      await fsSet('settings/main', toSettingsMainPayload(snapshot.settings), OperationType.WRITE);
+      settingsRestored = true;
+    }
+  }
+
+  for (const item of snapshot.news) {
+    const id = sanitizeId(item.id);
+    const existing = await getDoc(doc(db, 'news', id));
+    if (!existing.exists()) {
+      await fsSet(`news/${id}`, toNewsPayload({ ...item, id }), OperationType.CREATE);
+      itemsRestored += 1;
+    }
+  }
+
+  for (const ev of snapshot.events) {
+    const id = sanitizeId(ev.id);
+    const existing = await getDoc(doc(db, 'events', id));
+    if (!existing.exists()) {
+      await fsSet(`events/${id}`, toEventPayload({ ...ev, id }), OperationType.CREATE);
+      itemsRestored += 1;
+    }
+  }
+
+  for (const proj of snapshot.projects) {
+    const id = sanitizeId(proj.id);
+    const existing = await getDoc(doc(db, 'projects', id));
+    if (!existing.exists()) {
+      await fsSet(`projects/${id}`, toProjectPayload({ ...proj, id }), OperationType.CREATE);
+      itemsRestored += 1;
+    }
+  }
+
+  for (const photo of snapshot.gallery) {
+    const id = sanitizeId(photo.id);
+    const existing = await getDoc(doc(db, 'gallery', id));
+    if (!existing.exists()) {
+      await fsSet(`gallery/${id}`, toGalleryPayload({ ...photo, id }), OperationType.CREATE);
+      itemsRestored += 1;
+    }
+  }
+
+  return { settingsRestored, itemsRestored };
+}
+
+export async function importBackupBundleToFirestore(
+  bundle: BackupImportBundle
+): Promise<{ importedCount: number }> {
+  let importedCount = 0;
+
+  if (bundle.settings) {
+    const { heroBackground, siteBackground, ...mainOnly } = bundle.settings;
+    await fsSet('settings/main', toSettingsMainPayload(mainOnly), OperationType.WRITE);
+    importedCount += 1;
+    if (heroBackground) {
+      await fsSet(
+        'settings/heroBackground',
+        { dataUrl: clampStr(heroBackground, 580000), updatedAt: new Date().toISOString() },
+        OperationType.WRITE
+      );
+      importedCount += 1;
+    }
+    if (siteBackground) {
+      await fsSet(
+        'settings/siteBackground',
+        { dataUrl: clampStr(siteBackground, 580000), updatedAt: new Date().toISOString() },
+        OperationType.WRITE
+      );
+      importedCount += 1;
+    }
+  }
+
+  for (const m of bundle.members) {
+    const id = sanitizeId(m.id);
+    await fsSet(`members/${id}`, toMemberPublicPayload({ ...m, id }), OperationType.WRITE);
+    await fsSet(`members/${id}/private/contact`, toMemberPrivatePayload({ ...m, id }), OperationType.WRITE);
+    await syncMemberRoleGrant({ ...m, id });
+    importedCount += 1;
+  }
+
+  for (const r of bundle.villageResidents) {
+    const id = sanitizeId(r.id);
+    await fsSet(`villageResidents/${id}`, toResidentPublicPayload({ ...r, id }), OperationType.WRITE);
+    await fsSet(`villageResidents/${id}/private/info`, toResidentPrivatePayload({ ...r, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const n of bundle.news) {
+    const id = sanitizeId(n.id);
+    await fsSet(`news/${id}`, toNewsPayload({ ...n, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const ev of bundle.events) {
+    const id = sanitizeId(ev.id);
+    await fsSet(`events/${id}`, toEventPayload({ ...ev, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const p of bundle.projects) {
+    const id = sanitizeId(p.id);
+    await fsSet(`projects/${id}`, toProjectPayload({ ...p, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const g of bundle.gallery) {
+    const id = sanitizeId(g.id);
+    await fsSet(`gallery/${id}`, toGalleryPayload({ ...g, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const f of bundle.funds) {
+    const id = sanitizeId(f.id);
+    await fsSet(`funds/${id}`, toFundPayload({ ...f, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const d of bundle.discussions) {
+    const id = sanitizeId(d.id);
+    await fsSet(`discussions/${id}`, toDiscussionPayload({ ...d, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const notif of bundle.notifications) {
+    const id = sanitizeId(notif.id);
+    await fsSet(`notifications/${id}`, toNotificationPayload({ ...notif, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const jr of bundle.joinRequests) {
+    const id = sanitizeId(jr.id);
+    await fsSet(`joinRequests/${id}`, toJoinRequestPayload({ ...jr, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  for (const msg of bundle.messages) {
+    const id = sanitizeId(msg.id);
+    await fsSet(`messages/${id}`, toMessagePayload({ ...msg, id }), OperationType.WRITE);
+    importedCount += 1;
+  }
+
+  return { importedCount };
+}
+
 export async function seedInitialFirestoreIfEmpty(seed: {
   settings: CommunitySettings;
+  previousSnapshot?: PreviousDbPublicSnapshot | null;
 }): Promise<boolean> {
   const uid = auth.currentUser?.uid;
   if (!uid) return false;
@@ -388,7 +552,30 @@ export async function seedInitialFirestoreIfEmpty(seed: {
     const existingSettings = await getDoc(doc(db, 'settings', 'main'));
     if (existingSettings.exists()) return false;
 
+    const snapshot =
+      seed.previousSnapshot !== undefined
+        ? seed.previousSnapshot
+        : await fetchPreviousDbPublicSnapshot(ACTIVE_FIREBASE_PROJECT_ID);
+
+    const resolvedSettings: CommunitySettings = {
+      ...seed.settings,
+      ...(snapshot?.settings || {}),
+    };
+
     const currentEmail = (auth.currentUser?.email || BOOTSTRAP_ADMIN_EMAIL).toLowerCase();
+    const primaryAdminMember = buildBootstrapMemberRecord('salmikkhang@gmail.com', {
+      id: 'm-0',
+      memberNo: 'SMK-2026-000',
+      uid: currentEmail === 'salmikkhang@gmail.com' ? uid : undefined,
+      displayName:
+        currentEmail === 'salmikkhang@gmail.com'
+          ? auth.currentUser?.displayName || 'Salmikkhang Council'
+          : 'Salmikkhang Council',
+      avatar:
+        currentEmail === 'salmikkhang@gmail.com'
+          ? auth.currentUser?.photoURL || ''
+          : '',
+    });
     const blanchoMember = buildBootstrapMemberRecord('blanchonokreksk@gmail.com', {
       id: 'm-admin-blanchonokreksk',
       memberNo: 'SMK-2026-001',
@@ -404,27 +591,40 @@ export async function seedInitialFirestoreIfEmpty(seed: {
     });
 
     const batch = writeBatch(db);
-    batch.set(doc(db, 'settings', 'main'), toSettingsMainPayload(seed.settings));
+    batch.set(doc(db, 'settings', 'main'), toSettingsMainPayload(resolvedSettings));
     batch.set(doc(db, 'admins', uid), {
       uid,
       email: currentEmail,
       grantedBy: 'bootstrap',
     });
-    batch.set(doc(db, 'members', blanchoMember.id), toMemberPublicPayload(blanchoMember));
-    batch.set(
-      doc(db, 'members', blanchoMember.id, 'private', 'contact'),
-      toMemberPrivatePayload(blanchoMember)
-    );
-    batch.set(doc(db, 'roleGrants', 'blanchonokreksk@gmail.com'), {
-      email: 'blanchonokreksk@gmail.com',
-      role: 'Admin',
-      memberId: blanchoMember.id,
-      memberName: blanchoMember.name,
-      status: 'Active',
-      updatedAt: new Date().toISOString(),
-    });
+
+    for (const adminMember of [primaryAdminMember, blanchoMember]) {
+      batch.set(doc(db, 'members', adminMember.id), toMemberPublicPayload(adminMember));
+      batch.set(
+        doc(db, 'members', adminMember.id, 'private', 'contact'),
+        toMemberPrivatePayload(adminMember)
+      );
+      batch.set(doc(db, 'roleGrants', adminMember.email), {
+        email: adminMember.email,
+        role: 'Admin',
+        memberId: adminMember.id,
+        memberName: adminMember.name,
+        status: 'Active',
+        updatedAt: new Date().toISOString(),
+      });
+    }
 
     await batch.commit();
+
+    if (snapshot) {
+      await restorePublicSnapshotToFirestore(
+        { ...snapshot, settings: null },
+        { overwriteExistingSettings: false }
+      ).catch((err) => {
+        console.warn('Partial restore of previous public items:', err);
+      });
+    }
+
     return true;
   } catch (err) {
     if (isFirestoreConnectivityOrQuotaError(err)) {
@@ -444,50 +644,68 @@ export async function ensureBootstrapAdminDirectoryRecords(options?: {
   const uid = options?.activeUid || auth.currentUser?.uid;
   if (!uid) return false;
   const activeEmail = (options?.activeEmail || auth.currentUser?.email || '').trim().toLowerCase();
-  const targetEmail = 'blanchonokreksk@gmail.com';
-  const memberId = 'm-admin-blanchonokreksk';
+
+  const bootstrapSpecs = [
+    {
+      targetEmail: 'salmikkhang@gmail.com',
+      memberId: 'm-0',
+      memberNo: 'SMK-2026-000',
+      defaultName: 'Salmikkhang Council',
+    },
+    {
+      targetEmail: 'blanchonokreksk@gmail.com',
+      memberId: 'm-admin-blanchonokreksk',
+      memberNo: 'SMK-2026-001',
+      defaultName: 'Blancho Nokrek',
+    },
+  ];
+
+  let anyCreated = false;
 
   try {
-    const memberRef = doc(db, 'members', memberId);
-    const existingMember = await getDoc(memberRef);
-    const isBlanchoActive = activeEmail === targetEmail;
+    for (const spec of bootstrapSpecs) {
+      const memberRef = doc(db, 'members', spec.memberId);
+      const existingMember = await getDoc(memberRef);
+      const isTargetActive = activeEmail === spec.targetEmail;
 
-    if (!existingMember.exists()) {
-      const record = buildBootstrapMemberRecord(targetEmail, {
-        id: memberId,
-        memberNo: 'SMK-2026-001',
-        uid: isBlanchoActive ? uid : undefined,
-        displayName: isBlanchoActive ? options?.displayName || 'Blancho Nokrek' : 'Blancho Nokrek',
-        avatar: isBlanchoActive ? options?.avatar || '' : '',
-      });
-      const batch = writeBatch(db);
-      batch.set(memberRef, toMemberPublicPayload(record));
-      batch.set(doc(db, 'members', memberId, 'private', 'contact'), toMemberPrivatePayload(record));
-      batch.set(doc(db, 'roleGrants', targetEmail), {
-        email: targetEmail,
-        role: 'Admin',
-        memberId,
-        memberName: record.name,
-        status: 'Active',
-        updatedAt: new Date().toISOString(),
-      });
-      await batch.commit();
-      return true;
-    }
+      if (!existingMember.exists()) {
+        const record = buildBootstrapMemberRecord(spec.targetEmail, {
+          id: spec.memberId,
+          memberNo: spec.memberNo,
+          uid: isTargetActive ? uid : undefined,
+          displayName: isTargetActive ? options?.displayName || spec.defaultName : spec.defaultName,
+          avatar: isTargetActive ? options?.avatar || '' : '',
+        });
+        const batch = writeBatch(db);
+        batch.set(memberRef, toMemberPublicPayload(record));
+        batch.set(doc(db, 'members', spec.memberId, 'private', 'contact'), toMemberPrivatePayload(record));
+        batch.set(doc(db, 'roleGrants', spec.targetEmail), {
+          email: spec.targetEmail,
+          role: 'Admin',
+          memberId: spec.memberId,
+          memberName: record.name,
+          status: 'Active',
+          updatedAt: new Date().toISOString(),
+        });
+        await batch.commit();
+        anyCreated = true;
+        continue;
+      }
 
-    const existingGrant = await getDoc(doc(db, 'roleGrants', targetEmail));
-    if (!existingGrant.exists()) {
-      const data = existingMember.data();
-      await setDoc(doc(db, 'roleGrants', targetEmail), {
-        email: targetEmail,
-        role: clampStr(data?.role, 80, 'Admin'),
-        memberId,
-        memberName: clampStr(data?.name, 120, 'Blancho Nokrek'),
-        status: data?.status === 'Inactive' ? 'Inactive' : 'Active',
-        updatedAt: new Date().toISOString(),
-      });
+      const existingGrant = await getDoc(doc(db, 'roleGrants', spec.targetEmail));
+      if (!existingGrant.exists()) {
+        const data = existingMember.data();
+        await setDoc(doc(db, 'roleGrants', spec.targetEmail), {
+          email: spec.targetEmail,
+          role: clampStr(data?.role, 80, 'Admin'),
+          memberId: spec.memberId,
+          memberName: clampStr(data?.name, 120, spec.defaultName),
+          status: data?.status === 'Inactive' ? 'Inactive' : 'Active',
+          updatedAt: new Date().toISOString(),
+        });
+      }
     }
-    return false;
+    return anyCreated;
   } catch (err) {
     if (isFirestoreConnectivityOrQuotaError(err)) {
       return false;

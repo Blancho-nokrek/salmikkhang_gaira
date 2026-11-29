@@ -11,6 +11,7 @@ import {
   validateAutoNotifyPayload,
 } from './src/lib/autoEmail.ts';
 import { chunkRecipients, MAX_BCC_PER_BATCH } from './src/lib/gmailNotifications.ts';
+import { resolveDatabaseIdForProject } from './src/lib/firebaseTransport.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,7 +41,8 @@ function loadAllowedFirebaseProjects(): { projectIds: Set<string>; firestoreTarg
 
   if (process.env.VITE_FIREBASE_PROJECT_ID) {
     const envProjectId = process.env.VITE_FIREBASE_PROJECT_ID.trim();
-    const envDatabaseId = process.env.VITE_FIREBASE_DATABASE_ID?.trim() || '(default)';
+    const envDatabaseId =
+      resolveDatabaseIdForProject(envProjectId, process.env.VITE_FIREBASE_DATABASE_ID) || '(default)';
     projectIds.add(envProjectId);
     firestoreTargets.push({
       projectId: envProjectId,

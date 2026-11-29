@@ -33,6 +33,8 @@ export const Modals: React.FC<ModalsProps> = ({
     showToast,
     firebaseUser,
     authLoading,
+    authPopupPending,
+    authPopupBlockedInFrame,
     authError,
     clearAuthError,
     memberAccessNotice,
@@ -561,16 +563,29 @@ export const Modals: React.FC<ModalsProps> = ({
             ) : (
               <div className="space-y-3">
                 {authError && (
-                  <div className="p-3 rounded-2xl bg-rose-50/90 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs text-rose-950 dark:text-rose-200 flex items-start justify-between gap-2">
-                    <span className="leading-relaxed break-words">{authError}</span>
-                    <button
-                      type="button"
-                      onClick={clearAuthError}
-                      className="p-0.5 text-rose-600 dark:text-rose-300 hover:text-rose-900 shrink-0"
-                      aria-label="Dismiss error"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                  <div className="p-3 rounded-2xl bg-rose-50/90 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs text-rose-950 dark:text-rose-200 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="leading-relaxed break-words">{authError}</span>
+                      <button
+                        type="button"
+                        onClick={clearAuthError}
+                        className="p-0.5 text-rose-600 dark:text-rose-300 hover:text-rose-900 shrink-0"
+                        aria-label="Dismiss error"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {authPopupBlockedInFrame && typeof window !== 'undefined' && (
+                      <a
+                        href={window.location.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>{t('Open App in New Tab to Sign In', 'নতুন ট্যাবে খুলে Google লগইন করুন')}</span>
+                      </a>
+                    )}
                   </div>
                 )}
 
@@ -578,8 +593,9 @@ export const Modals: React.FC<ModalsProps> = ({
                   <div className="space-y-2">
                     <button
                       type="button"
+                      disabled={authPopupPending}
                       onClick={() => void handleExistingGoogleLink()}
-                      className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 px-3"
+                      className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 px-3"
                     >
                       <Shield className="w-4 h-4 shrink-0" />
                       <span className="truncate">
@@ -588,20 +604,28 @@ export const Modals: React.FC<ModalsProps> = ({
                     </button>
                     <button
                       type="button"
+                      disabled={authPopupPending}
                       onClick={() => void handleGoogleSignIn()}
-                      className="w-full py-2.5 bg-slate-900/90 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl"
+                      className="w-full py-2.5 bg-slate-900/90 dark:bg-slate-800 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl"
                     >
-                      {t('Use Another Google Account', 'অন্য Google অ্যাকাউন্ট দিন')}
+                      {authPopupPending
+                        ? t('Waiting for Google Sign-In...', 'Google লগইন অপেক্ষমাণ...')
+                        : t('Use Another Google Account', 'অন্য Google অ্যাকাউন্ট দিন')}
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
+                    disabled={authPopupPending}
                     onClick={() => void handleGoogleSignIn()}
-                    className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2"
+                    className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2"
                   >
                     <Shield className="w-4 h-4" />
-                    <span>{t('Continue with Google →', 'Google দিয়ে এগিয়ে যান →')}</span>
+                    <span>
+                      {authPopupPending
+                        ? t('Waiting for Google Sign-In...', 'Google লগইন অপেক্ষমাণ...')
+                        : t('Continue with Google →', 'Google দিয়ে এগিয়ে যান →')}
+                    </span>
                   </button>
                 )}
 

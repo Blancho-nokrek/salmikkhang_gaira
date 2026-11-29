@@ -24,6 +24,23 @@ export interface FirebaseClientConfig {
   recaptchaSiteKey?: string;
 }
 
+export const KNOWN_PROJECT_DATABASE_IDS: Record<string, string> = {
+  'fifth-chassis-zct7q': 'ai-studio-salmikkhanggaira-553f112d-8a98-4028-ba5f-1cdd71bd2af9',
+};
+
+export function resolveDatabaseIdForProject(
+  projectId: string,
+  envDatabaseId?: string,
+  fallbackDatabaseId?: string
+): string | undefined {
+  const trimmed = envDatabaseId?.trim();
+  const knownDb = KNOWN_PROJECT_DATABASE_IDS[projectId];
+  if (!trimmed || trimmed === '(default)') {
+    return knownDb || (trimmed === '(default)' ? fallbackDatabaseId : fallbackDatabaseId) || undefined;
+  }
+  return trimmed;
+}
+
 export function resolveFirebaseClientConfig(
   appletConfig: FirebaseClientConfig,
   env: Record<string, string | undefined>
@@ -45,7 +62,7 @@ export function resolveFirebaseClientConfig(
       apiKey: envApiKey || appletConfig.apiKey,
       authDomain: envAuthDomain || `${projectId}.firebaseapp.com`,
       appId: envAppId || appletConfig.appId,
-      firestoreDatabaseId: envDatabaseId || undefined,
+      firestoreDatabaseId: resolveDatabaseIdForProject(projectId, envDatabaseId),
       storageBucket: envStorageBucket || `${projectId}.firebasestorage.app`,
       messagingSenderId: envMessagingSenderId || undefined,
     };
@@ -57,7 +74,11 @@ export function resolveFirebaseClientConfig(
     ...(envAuthDomain ? { authDomain: envAuthDomain } : {}),
     ...(envProjectId ? { projectId: envProjectId } : {}),
     ...(envAppId ? { appId: envAppId } : {}),
-    ...(envDatabaseId ? { firestoreDatabaseId: envDatabaseId } : {}),
+    firestoreDatabaseId: resolveDatabaseIdForProject(
+      projectId,
+      envDatabaseId,
+      appletConfig.firestoreDatabaseId
+    ),
     ...(envStorageBucket ? { storageBucket: envStorageBucket } : {}),
     ...(envMessagingSenderId ? { messagingSenderId: envMessagingSenderId } : {}),
   };

@@ -39,6 +39,7 @@ const env = (import.meta as any).env || {};
 const appletConfig = rawFirebaseConfig as FirebaseClientConfig;
 
 const firebaseConfig: FirebaseClientConfig = resolveFirebaseClientConfig(appletConfig, env);
+export const ACTIVE_FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 
 export const firebaseApp = initializeApp(firebaseConfig);
 const app = firebaseApp;

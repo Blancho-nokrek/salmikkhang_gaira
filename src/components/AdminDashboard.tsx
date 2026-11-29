@@ -43,6 +43,7 @@ import {
   Eye,
   MessageSquare,
   AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
@@ -80,6 +81,8 @@ export const AdminDashboard: React.FC = () => {
     markMessageStatus,
     deleteMessage,
     updateSettings,
+    restoreFromPreviousDatabase,
+    importDataJSON,
     exportDataJSON,
     resetAllData,
     isAdminLoggedIn,
@@ -91,6 +94,8 @@ export const AdminDashboard: React.FC = () => {
     adminLogout,
     firebaseUser,
     authLoading,
+    authPopupPending,
+    authPopupBlockedInFrame,
     authError,
     clearAuthError,
     adminAccessWarning,
@@ -432,16 +437,29 @@ export const AdminDashboard: React.FC = () => {
               )}
 
               {authError && !adminAccessWarning && (
-                <div className="p-3.5 rounded-2xl bg-rose-50/90 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs text-rose-950 dark:text-rose-200 flex items-start justify-between gap-2">
-                  <span className="leading-relaxed break-words">{authError}</span>
-                  <button
-                    type="button"
-                    onClick={clearAuthError}
-                    className="p-0.5 text-rose-600 dark:text-rose-300 hover:text-rose-900 shrink-0"
-                    aria-label="Dismiss error"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                <div className="p-3.5 rounded-2xl bg-rose-50/90 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-xs text-rose-950 dark:text-rose-200 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="leading-relaxed break-words">{authError}</span>
+                    <button
+                      type="button"
+                      onClick={clearAuthError}
+                      className="p-0.5 text-rose-600 dark:text-rose-300 hover:text-rose-900 shrink-0"
+                      aria-label="Dismiss error"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  {authPopupBlockedInFrame && typeof window !== 'undefined' && (
+                    <a
+                      href={window.location.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2.5 px-3 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>{t('Open App in New Tab to Sign In', 'নতুন ট্যাবে খুলে Google লগইন করুন')}</span>
+                    </a>
+                  )}
                 </div>
               )}
 
@@ -455,8 +473,9 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <button
                     type="button"
+                    disabled={authPopupPending}
                     onClick={() => void verifyExistingGoogleSession('admin')}
-                    className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0 border border-white/20 flex items-center justify-center gap-2.5"
+                    className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0 border border-white/20 flex items-center justify-center gap-2.5"
                   >
                     <Shield className="w-4 h-4" />
                     <span className="truncate">
@@ -465,20 +484,28 @@ export const AdminDashboard: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={authPopupPending}
                     onClick={() => void adminLogin()}
-                    className="w-full py-2.5 px-4 bg-slate-900/90 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl border border-white/10 transition-colors"
+                    className="w-full py-2.5 px-4 bg-slate-900/90 dark:bg-slate-800 hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-xl border border-white/10 transition-colors"
                   >
-                    {t('Use Another Google Account', 'অন্য Google অ্যাকাউন্ট দিয়ে এগিয়ে যান')}
+                    {authPopupPending
+                      ? t('Waiting for Google Sign-In...', 'Google লগইন অপেক্ষমাণ...')
+                      : t('Use Another Google Account', 'অন্য Google অ্যাকাউন্ট দিয়ে এগিয়ে যান')}
                   </button>
                 </div>
               ) : (
                 <button
                   type="button"
+                  disabled={authPopupPending}
                   onClick={() => void adminLogin()}
-                  className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0 border border-white/20 flex items-center justify-center gap-2.5"
+                  className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0 border border-white/20 flex items-center justify-center gap-2.5"
                 >
                   <Shield className="w-4 h-4" />
-                  <span>{t('Continue with Google (Admin / President) →', 'Google দিয়ে এগিয়ে যান (অ্যাডমিন / সভাপতি) →')}</span>
+                  <span>
+                    {authPopupPending
+                      ? t('Waiting for Google Sign-In...', 'Google লগইন অপেক্ষমাণ...')
+                      : t('Continue with Google (Admin / President) →', 'Google দিয়ে এগিয়ে যান (অ্যাডমিন / সভাপতি) →')}
+                  </span>
                 </button>
               )}
             </div>
@@ -549,6 +576,22 @@ export const AdminDashboard: React.FC = () => {
             <Download className="w-3.5 h-3.5" />
             <span>{t('Backup JSON', 'ব্যাকআপ ডাউনলোড')}</span>
           </button>
+          {isAdminLoggedIn && (
+            <label className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 font-bold text-xs rounded-xl cursor-pointer transition-colors">
+              <Upload className="w-3.5 h-3.5" />
+              <span>{t('Import JSON', 'ব্যাকআপ ইমপোর্ট')}</span>
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) void importDataJSON(file);
+                }}
+              />
+            </label>
+          )}
           <button
             onClick={adminLogout}
             className="flex items-center gap-1 px-3 py-2 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-800 dark:text-rose-400 font-bold text-xs rounded-xl transition-colors"
@@ -1777,13 +1820,23 @@ export const AdminDashboard: React.FC = () => {
 
                 {isAdminLoggedIn && (
                   <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={resetAllData}
-                      className="px-4 py-2 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 text-xs font-bold rounded-xl"
-                    >
-                      {t('Delete Old Demo Data', 'পুরনো ডেমো ডাটা মুছুন')}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={resetAllData}
+                        className="px-4 py-2 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 text-xs font-bold rounded-xl"
+                      >
+                        {t('Delete Old Demo Data', 'পুরনো ডেমো ডাটা মুছুন')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void restoreFromPreviousDatabase()}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold rounded-xl transition-colors"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>{t('Restore Previous DB Data', 'আগের ডাটাবেজের তথ্য পুনরুদ্ধার')}</span>
+                      </button>
+                    </div>
                     <button
                       type="submit"
                       className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl shadow-xs"
