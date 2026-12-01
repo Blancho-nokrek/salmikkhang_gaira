@@ -63,6 +63,21 @@ export function clampStr(val: string | undefined, max: number, fallback = ''): s
   return s.length > max ? s.slice(0, max) : s;
 }
 
+export function clampRequiredStr(val: string | undefined, max: number, fallback: string): string {
+  const trimmed = (val ?? '').toString().trim();
+  const s = trimmed.length > 0 ? trimmed : fallback;
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+export function sanitizeStringList(val: unknown, maxItems: number, maxLen: number): string[] {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map(item => (item ?? '').toString().trim())
+    .filter(s => s.length > 0)
+    .slice(0, maxItems)
+    .map(s => (s.length > maxLen ? s.slice(0, maxLen) : s));
+}
+
 export function sanitizeId(id: string): string {
   const clean = id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
   return clean || `id-${Date.now()}`;
@@ -71,9 +86,9 @@ export function sanitizeId(id: string): string {
 // ───────── Payload Builders matching firestore.rules allowlists ─────────
 export function toSettingsMainPayload(s: CommunitySettings) {
   return cleanObj({
-    name: clampStr(s.name, 160, 'Salmikkhang Village Youth Community'),
+    name: clampRequiredStr(s.name, 160, 'Salmikkhang Village Youth Community'),
     nameBn: clampStr(s.nameBn, 200),
-    village: clampStr(s.village, 120, 'Gaira, Jolchotro'),
+    village: clampRequiredStr(s.village, 120, 'Gaira, Jolchotro'),
     address: clampStr(s.address, 240),
     phone: clampStr(s.phone, 40),
     email: clampStr(s.email, 160),
@@ -97,15 +112,15 @@ export function toMemberPublicPayload(m: Member) {
   );
   return cleanObj({
     id: sanitizeId(m.id),
-    memberNo: clampStr(m.memberNo, 40, 'SMK-2026-001'),
-    name: clampStr(m.name, 120, 'Member'),
-    role: clampStr(m.role, 80, 'Member'),
+    memberNo: clampRequiredStr(m.memberNo, 40, 'SMK-2026-001'),
+    name: clampRequiredStr(m.name, 120, 'Member'),
+    role: clampRequiredStr(m.role, 80, 'Member'),
     status: firestoreStatus,
-    village: clampStr(m.village, 100, 'Gaira'),
-    bloodGroup: clampStr(m.bloodGroup, 10, 'O+'),
-    skills: Array.isArray(m.skills) ? m.skills.slice(0, 20).map(s => clampStr(s, 80)) : [],
-    interests: encodedInterests.slice(0, 20).map(s => clampStr(s, 80)),
-    joinDate: clampStr(m.joinDate, 40, new Date().toISOString().split('T')[0]),
+    village: clampRequiredStr(m.village, 100, 'Gaira'),
+    bloodGroup: clampRequiredStr(m.bloodGroup, 10, 'O+'),
+    skills: sanitizeStringList(m.skills, 20, 80),
+    interests: sanitizeStringList(encodedInterests, 20, 80),
+    joinDate: clampRequiredStr(m.joinDate, 40, new Date().toISOString().split('T')[0]),
     avatar: m.avatar ? clampStr(m.avatar, 450000) : '',
     bio: clampStr(m.bio, 1000),
     ownerEmail: clampStr((m.ownerEmail || m.email || '').toLowerCase(), 160),
@@ -134,10 +149,10 @@ const VALID_AID_STATUSES = [
 export function toResidentPublicPayload(r: VillageResident, uid?: string) {
   return cleanObj({
     id: sanitizeId(r.id),
-    residentNo: clampStr(r.residentNo, 40, 'RES-2026-001'),
-    name: clampStr(r.name, 120, 'Resident'),
+    residentNo: clampRequiredStr(r.residentNo, 40, 'RES-2026-001'),
+    name: clampRequiredStr(r.name, 120, 'Resident'),
     nameBn: clampStr(r.nameBn, 160),
-    village: clampStr(r.village, 100, 'Gaira'),
+    village: clampRequiredStr(r.village, 100, 'Gaira'),
     para: clampStr(r.para, 100),
     occupation: clampStr(r.occupation, 120, 'Citizen'),
     familyMembersCount: Math.max(1, Math.min(100, Number(r.familyMembersCount) || 1)),
@@ -164,9 +179,9 @@ export function toResidentPrivatePayload(r: VillageResident, uid?: string) {
 export function toNewsPayload(n: NewsItem) {
   const payload: Record<string, any> = {
     id: sanitizeId(n.id),
-    title: clampStr(n.title, 240, 'Notice'),
+    title: clampRequiredStr(n.title, 240, 'Notice'),
     titleBn: clampStr(n.titleBn, 300),
-    category: clampStr(n.category, 80, 'Notice'),
+    category: clampRequiredStr(n.category, 80, 'Notice'),
     categoryBn: clampStr(n.categoryBn, 80),
     date: clampStr(n.date, 40, new Date().toISOString().split('T')[0]),
     summary: clampStr(n.summary, 1000),
@@ -180,7 +195,7 @@ export function toNewsPayload(n: NewsItem) {
   };
   if (n.pdfAttachment?.dataUrl) {
     payload.pdfAttachment = cleanObj({
-      fileName: clampStr(n.pdfAttachment.fileName, 200, 'document.pdf'),
+      fileName: clampRequiredStr(n.pdfAttachment.fileName, 200, 'document.pdf'),
       fileSize: clampStr(n.pdfAttachment.fileSize, 40),
       dataUrl: clampStr(n.pdfAttachment.dataUrl, 700000),
     });
@@ -191,28 +206,28 @@ export function toNewsPayload(n: NewsItem) {
 export function toEventPayload(ev: CommunityEvent) {
   return cleanObj({
     id: sanitizeId(ev.id),
-    title: clampStr(ev.title, 240, 'Event'),
+    title: clampRequiredStr(ev.title, 240, 'Event'),
     titleBn: clampStr(ev.titleBn, 300),
     date: clampStr(ev.date, 40, new Date().toISOString().split('T')[0]),
     time: clampStr(ev.time, 80),
     timeBn: clampStr(ev.timeBn, 100),
     location: clampStr(ev.location, 200),
     locationBn: clampStr(ev.locationBn, 240),
-    category: clampStr(ev.category, 80, 'Meeting'),
+    category: clampRequiredStr(ev.category, 80, 'Meeting'),
     categoryBn: clampStr(ev.categoryBn, 80),
     description: clampStr(ev.description, 4000),
     descriptionBn: clampStr(ev.descriptionBn, 5000),
     image: clampStr(ev.image, 450000),
     status: ['Upcoming', 'Past', 'Planning'].includes(ev.status) ? ev.status : 'Upcoming',
     visibility: ev.visibility === 'members_only' ? 'members_only' : 'public',
-    rsvps: Array.isArray(ev.rsvps) ? ev.rsvps.slice(0, 500).map(r => clampStr(r, 160)) : [],
+    rsvps: sanitizeStringList(ev.rsvps, 500, 160),
   });
 }
 
 export function toProjectPayload(p: Project) {
   return cleanObj({
     id: sanitizeId(p.id),
-    title: clampStr(p.title, 200, 'Project'),
+    title: clampRequiredStr(p.title, 200, 'Project'),
     titleBn: clampStr(p.titleBn, 240),
     category: clampStr(p.category, 80, 'Community'),
     categoryBn: clampStr(p.categoryBn, 100),
@@ -230,11 +245,11 @@ export function toProjectPayload(p: Project) {
 export function toGalleryPayload(g: GalleryItem) {
   return cleanObj({
     id: sanitizeId(g.id),
-    title: clampStr(g.title, 200, 'Photo'),
+    title: clampRequiredStr(g.title, 200, 'Photo'),
     titleBn: clampStr(g.titleBn, 240),
     category: clampStr(g.category, 80, 'Community'),
     categoryBn: clampStr(g.categoryBn, 100),
-    image: clampStr(g.image, 450000, 'placeholder'),
+    image: clampRequiredStr(g.image, 450000, 'placeholder'),
     date: clampStr(g.date, 40, new Date().toISOString().split('T')[0]),
     visibility: 'public',
   });
@@ -246,7 +261,7 @@ export function toFundPayload(f: FundTransaction, uid?: string) {
     date: clampStr(f.date, 40, new Date().toISOString().split('T')[0]),
     type: f.type === 'Outflow' ? 'Outflow' : 'Inflow',
     amount: Math.max(1, Math.min(100000000, Number(f.amount) || 1)),
-    title: clampStr(f.title, 240, 'Transaction'),
+    title: clampRequiredStr(f.title, 240, 'Transaction'),
     titleBn: clampStr(f.titleBn, 300),
     donorOrBeneficiary: clampStr(f.donorOrBeneficiary, 160, 'Community'),
     category: clampStr(f.category, 80, 'Community Welfare'),
@@ -260,15 +275,15 @@ export function toFundPayload(f: FundTransaction, uid?: string) {
 export function toDiscussionPayload(d: DiscussionPost, uid?: string) {
   return cleanObj({
     id: sanitizeId(d.id),
-    authorUid: clampStr(d.authorUid || uid || auth.currentUser?.uid || 'admin', 128),
-    authorName: clampStr(d.authorName, 120, 'Member'),
+    authorUid: clampRequiredStr(d.authorUid || uid || auth.currentUser?.uid, 128, 'admin'),
+    authorName: clampRequiredStr(d.authorName, 120, 'Member'),
     authorRole: clampStr(d.authorRole, 80, 'Member'),
     ...(d.authorAvatar ? { authorAvatar: clampStr(d.authorAvatar, 450000) } : {}),
     date: clampStr(d.date, 40, new Date().toISOString().split('T')[0]),
-    text: clampStr(d.text, 3000, 'Post'),
+    text: clampRequiredStr(d.text, 3000, 'Post'),
     category: ['General', 'Project Idea', 'Question', 'Event Prep'].includes(d.category) ? d.category : 'General',
     likes: Math.max(0, Number(d.likes) || 0),
-    likedByUids: Array.isArray(d.likedByUids) ? d.likedByUids.slice(0, 500) : [],
+    likedByUids: sanitizeStringList(d.likedByUids, 500, 128),
     replies: Array.isArray(d.replies) ? d.replies.slice(0, 200) : [],
   });
 }
@@ -276,7 +291,7 @@ export function toDiscussionPayload(d: DiscussionPost, uid?: string) {
 export function toNotificationPayload(n: MemberNotification) {
   const payload: Record<string, any> = {
     id: sanitizeId(n.id),
-    title: clampStr(n.title, 240, 'Notification'),
+    title: clampRequiredStr(n.title, 240, 'Notification'),
     titleBn: clampStr(n.titleBn, 300),
     message: clampStr(n.message, 1500),
     messageBn: clampStr(n.messageBn, 1500),
@@ -286,7 +301,7 @@ export function toNotificationPayload(n: MemberNotification) {
   };
   if (n.pdfAttachment?.dataUrl) {
     payload.pdfAttachment = cleanObj({
-      fileName: clampStr(n.pdfAttachment.fileName, 200, 'document.pdf'),
+      fileName: clampRequiredStr(n.pdfAttachment.fileName, 200, 'document.pdf'),
       fileSize: clampStr(n.pdfAttachment.fileSize, 40),
       dataUrl: clampStr(n.pdfAttachment.dataUrl, 700000),
     });
@@ -301,14 +316,14 @@ export function toJoinRequestPayload(r: JoinRequest) {
   const safeReason = (r.reason || '').trim();
   return cleanObj({
     id: sanitizeId(r.id),
-    name: clampStr(safeName || 'Applicant', 120),
+    name: clampRequiredStr(safeName, 120, 'Applicant'),
     email: clampStr((r.email || '').trim().toLowerCase(), 160),
-    phone: clampStr(safePhone.length >= 4 ? safePhone : '0000', 40),
-    village: clampStr(safeVillage || 'Gaira', 100),
+    phone: clampRequiredStr(safePhone.length >= 4 ? safePhone : '0000', 40, '0000'),
+    village: clampRequiredStr(safeVillage, 100, 'Gaira'),
     bloodGroup: clampStr(r.bloodGroup, 10, 'O+'),
     skills: clampStr(r.skills, 400),
     interests: clampStr(r.interests, 400),
-    reason: clampStr(safeReason || 'Interested in volunteering', 1500),
+    reason: clampRequiredStr(safeReason, 1500, 'Interested in volunteering'),
     status: ['Pending', 'Approved', 'Rejected'].includes(r.status) ? r.status : 'Pending',
     date: clampStr(r.date, 40, new Date().toISOString().split('T')[0]),
   });
@@ -317,9 +332,9 @@ export function toJoinRequestPayload(r: JoinRequest) {
 export function toMessagePayload(m: ContactMessage) {
   return cleanObj({
     id: sanitizeId(m.id),
-    name: clampStr(m.name, 120, 'Visitor'),
+    name: clampRequiredStr(m.name, 120, 'Visitor'),
     contact: clampStr(m.contact, 160, 'Not specified'),
-    message: clampStr(m.message, 2000, 'Hello'),
+    message: clampRequiredStr(m.message, 2000, 'Hello'),
     date: clampStr(m.date, 40, new Date().toISOString().split('T')[0]),
     status: ['Unread', 'Read', 'Replied'].includes(m.status) ? m.status : 'Unread',
   });

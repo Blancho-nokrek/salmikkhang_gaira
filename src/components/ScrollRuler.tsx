@@ -91,7 +91,7 @@ export const ScrollRuler: React.FC = () => {
       className="hidden min-[1380px]:flex fixed right-2.5 top-24 bottom-6 z-30 flex-col items-end justify-between pointer-events-none select-none no-print"
     >
       {/* Top Active Section Readout */}
-      <div className="pointer-events-auto flex flex-col items-end gap-1 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-emerald-900/15 dark:border-white/15 rounded-xl px-2.5 py-1.5 shadow-sm transition-all duration-300">
+      <div className="pointer-events-auto flex flex-col items-end gap-1 bg-white/85 dark:bg-[#062820] backdrop-blur-md dark:backdrop-blur-none border border-emerald-900/15 dark:border-white/15 rounded-xl px-2.5 py-1.5 shadow-sm transition-all duration-300">
         <span className="font-mono text-[9px] font-bold tracking-[0.12em] uppercase text-emerald-800 dark:text-emerald-400 whitespace-nowrap">
           {activeSection.code} / {t(activeSection.labelEn, activeSection.labelBn)}
         </span>
@@ -148,7 +148,7 @@ export const ScrollRuler: React.FC = () => {
       {/* Bottom Interactive Section Quick-Jump List */}
       <nav
         aria-label={t('Quick section jump', 'সেকশন তালিকা')}
-        className="pointer-events-auto flex flex-col items-end gap-0.5 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border border-emerald-900/15 dark:border-white/15 rounded-xl p-1.5 shadow-sm"
+        className="pointer-events-auto flex flex-col items-end gap-0.5 bg-white/85 dark:bg-[#062820] backdrop-blur-md dark:backdrop-blur-none border border-emerald-900/15 dark:border-white/15 rounded-xl p-1.5 shadow-sm"
       >
         {RULER_SECTIONS.map((sec) => {
           const isActive = activeSection.id === sec.id;

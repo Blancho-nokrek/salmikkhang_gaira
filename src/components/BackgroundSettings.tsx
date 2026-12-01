@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Upload, Trash2, ImagePlus } from 'lucide-react';
 import { useCommunity } from '../context/CommunityContext';
-import { compressImage } from '../lib/imageUpload';
+import { compressImage, formatFileUploadError } from '../lib/imageUpload';
 
 type Key = 'heroBackground' | 'siteBackground';
 
@@ -33,13 +33,18 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
     setBusy(key);
     try {
       const dataUrl = await compressImage(file, 1280, 350_000);
-      await updateSettings({ [key]: dataUrl } as any);
+      const saved = await updateSettings({ [key]: dataUrl } as any);
+      if (saved) {
+        showToast(
+          t('Uploaded background saved.', 'আপলোড করা ব্যাকগ্রাউন্ড সংরক্ষিত হয়েছে।'),
+          'success'
+        );
+      }
+    } catch (err) {
       showToast(
-        t('Uploaded background saved.', 'আপলোড করা ব্যাকগ্রাউন্ড সংরক্ষিত হয়েছে।'),
-        'success'
+        formatFileUploadError(err, t, 'Could not use this image.', 'ছবিটি ব্যবহার করা যায়নি।'),
+        'warning'
       );
-    } catch {
-      showToast(t('Could not use this image.', 'ছবিটি ব্যবহার করা যায়নি।'), 'warning');
     } finally {
       setBusy(null);
     }
@@ -49,10 +54,15 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
     if (readOnly) return;
     setBusy(key);
     try {
-      await updateSettings({ [key]: undefined } as any);
-      showToast(t('Uploaded photo removed.', 'আপলোড করা ছবিটি মুছে ফেলা হয়েছে।'), 'info');
-    } catch {
-      showToast(t('Could not remove photo.', 'ছবিটি মুছে ফেলা যায়নি।'), 'warning');
+      const saved = await updateSettings({ [key]: undefined } as any);
+      if (saved) {
+        showToast(t('Uploaded photo removed.', 'আপলোড করা ছবিটি মুছে ফেলা হয়েছে।'), 'info');
+      }
+    } catch (err) {
+      showToast(
+        formatFileUploadError(err, t, 'Could not remove photo.', 'ছবিটি মুছে ফেলা যায়নি।'),
+        'warning'
+      );
     } finally {
       setBusy(null);
     }
@@ -103,7 +113,7 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
                     {t('No photo uploaded yet', 'এখনো কোনো ছবি আপলোড করা হয়নি')}
                   </div>
                   {!readOnly && (
-                    <input type="file" accept="image/*" className="hidden" onChange={e => void handleFile(f.key, e)} disabled={busy !== null} />
+                    <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif" className="hidden" onChange={e => void handleFile(f.key, e)} disabled={busy !== null} />
                   )}
                 </label>
               )}
@@ -122,7 +132,7 @@ export const BackgroundSettings: React.FC<BackgroundSettingsProps> = ({ readOnly
                       : current
                       ? t('Change photo', 'ছবি পরিবর্তন করুন')
                       : t('Upload photo', 'ছবি আপলোড করুন')}
-                    <input type="file" accept="image/*" className="hidden" onChange={e => void handleFile(f.key, e)} disabled={busy !== null} />
+                    <input type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif" className="hidden" onChange={e => void handleFile(f.key, e)} disabled={busy !== null} />
                   </label>
                   {current && (
                     <button

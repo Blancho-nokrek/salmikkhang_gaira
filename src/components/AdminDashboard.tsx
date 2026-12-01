@@ -9,7 +9,7 @@ import { DiscussionForum } from './DiscussionForum';
 import { MemberStatusBadge } from './MemberStatusBadge';
 import { getMemberStatusMeta, MEMBER_STATUS_OPTIONS } from '../lib/memberStatus';
 import { safeLower } from '../lib/memberAccess';
-import { compressImage } from '../lib/imageUpload';
+import { compressImage, readPdfAsDataUrl, formatFileUploadError } from '../lib/imageUpload';
 import { GALLERY_CATEGORIES, getGalleryCategoryBn } from '../data/galleryCategories';
 import { EVENT_CATEGORIES, getEventCategoryBn, isPresetEventCategory } from '../data/eventCategories';
 import { NEWS_CATEGORIES, getNewsCategoryBn, isPresetNewsCategory } from '../data/newsCategories';
@@ -167,46 +167,53 @@ export const AdminDashboard: React.FC = () => {
   const pendingRequests = joinRequests.filter(r => r.status === 'Pending');
   const unreadMessages = messages.filter(m => m.status === 'Unread');
 
+  const processImageFile = async (file: File) => {
+    try {
+      const compressed = await compressImage(file, 1280, 350_000);
+      setFormData((prev: any) => ({ ...prev, image: compressed, avatar: compressed }));
+    } catch (err) {
+      showToast(
+        formatFileUploadError(err, t, 'Could not process this image file.', 'ছবিটি প্রসেস করা যায়নি।'),
+        'warning'
+      );
+    }
+  };
+
   // Handle local image file upload with compression for Firestore size safety
   const handleImageFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    try {
-      const compressed = await compressImage(file, 1280, 350_000);
-      setFormData((prev: any) => ({ ...prev, image: compressed, avatar: compressed }));
-    } catch {
-      showToast(t('Could not process this image file.', 'ছবিটি প্রসেস করা যায়নি।'), 'warning');
-    }
+    await processImageFile(file);
+  };
+
+  const handleImageDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await processImageFile(file);
   };
 
   // Handle local PDF upload into Base64 Data URL (500 KB max for Firestore 1 MB doc limit)
-  const handlePdfFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePdfFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (file.size > 500 * 1024) {
+    try {
+      const pdfAttachment = await readPdfAsDataUrl(file);
+      setFormData((prev: any) => ({ ...prev, pdfAttachment }));
+    } catch (err) {
       showToast(
-        t('PDF must be 500 KB or smaller for cloud storage.', 'ক্লাউড স্টোরেজের জন্য PDF ফাইল ৫০০ KB বা তার কম হতে হবে।'),
+        formatFileUploadError(
+          err,
+          t,
+          'PDF must be 500 KB or smaller for cloud storage.',
+          'ক্লাউড স্টোরেজের জন্য PDF ফাইল ৫০০ KB বা তার কম হতে হবে।'
+        ),
         'warning'
       );
-      return;
     }
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (event.target?.result) {
-        const sizeInKb = (file.size / 1024).toFixed(1) + ' KB';
-        setFormData((prev: any) => ({
-          ...prev,
-          pdfAttachment: {
-            fileName: file.name,
-            fileSize: sizeInKb,
-            dataUrl: event.target?.result as string
-          }
-        }));
-      }
-    };
-    reader.readAsDataURL(file);
   };
 
   const openCreateModal = (target: 'news' | 'event' | 'project' | 'gallery' | 'member') => {
@@ -619,7 +626,7 @@ export const AdminDashboard: React.FC = () => {
       <div className="grid md:grid-cols-12 gap-5 lg:gap-8 pt-5 sm:pt-6 items-start">
         
         {/* Sidebar Nav (Left vertical list) */}
-        <aside className="md:col-span-4 lg:col-span-3 min-w-0 glass-surface p-3 rounded-3xl border border-white/30 dark:border-white/10 shadow-lg backdrop-blur-2xl h-fit">
+        <aside className="md:col-span-4 lg:col-span-3 min-w-0 glass-surface sidebar-solid-dark p-3 rounded-3xl border border-white/30 dark:border-white/10 shadow-lg backdrop-blur-2xl h-fit">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-400 px-3 py-1.5">
             {t('WORKSPACE SECTIONS', 'কমিউনিটি ব্যবস্থাপনা')}
           </div>
@@ -2364,9 +2371,9 @@ export const AdminDashboard: React.FC = () => {
                       <label className="border-2 border-dashed border-rose-200 hover:border-rose-400 dark:border-slate-700 bg-rose-50/40 dark:bg-slate-800/40 rounded-xl p-4 text-center cursor-pointer transition-colors block">
                         <input
                           type="file"
-                          accept="application/pdf"
+                          accept="application/pdf,.pdf"
                           onChange={handlePdfFileUpload}
-                          className="hidden"
+                          className="sr-only"
                         />
                         <Upload className="w-5 h-5 text-rose-600 mx-auto mb-1.5" />
                         <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -2635,20 +2642,27 @@ export const AdminDashboard: React.FC = () => {
                         <span>{t('Change Photo', 'ছবি পরিবর্তন')}</span>
                         <input
                           type="file"
-                          accept="image/*"
-                          className="hidden"
+                          accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif"
+                          className="sr-only"
                           onChange={handleImageFileUpload}
                         />
                       </label>
                     </div>
                   </div>
                 ) : (
-                  <div className="border-2 border-dashed border-emerald-300 dark:border-slate-700 hover:border-emerald-500 bg-emerald-50/40 dark:bg-slate-800/40 rounded-2xl p-5 text-center cursor-pointer transition-colors relative">
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onDrop={handleImageDrop}
+                    className="border-2 border-dashed border-emerald-300 dark:border-slate-700 hover:border-emerald-500 bg-emerald-50/40 dark:bg-slate-800/40 rounded-2xl p-5 text-center cursor-pointer transition-colors block"
+                  >
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif"
                       onChange={handleImageFileUpload}
-                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                      className="sr-only"
                     />
                     <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center mx-auto mb-2 shadow-2xs">
                       <Upload className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
@@ -2659,7 +2673,7 @@ export const AdminDashboard: React.FC = () => {
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {t('Select any photo from your phone or PC', 'আপনার ফোন বা কম্পিউটার থেকে ছবি বাছুন')} (PNG, JPG, WEBP)
                     </div>
-                  </div>
+                  </label>
                 )}
               </div>
 

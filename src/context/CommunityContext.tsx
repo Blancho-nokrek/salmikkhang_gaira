@@ -39,6 +39,7 @@ import {
   type MemberAccessNoticeStatus,
 } from '../lib/memberAccess';
 import { ensureOptionalFontLoaded } from '../lib/scrollSmooth';
+import { sortDiscussionsNewestFirst } from '../lib/discussionSort';
 import {
   cleanObj,
   clampStr,
@@ -277,7 +278,7 @@ interface CommunityContextType {
   addDiscussionReply: (postId: string, text: string) => void;
   deleteDiscussionPost: (id: string) => void;
 
-  updateSettings: (newSettings: Partial<CommunitySettings>) => Promise<void>;
+  updateSettings: (newSettings: Partial<CommunitySettings>) => Promise<boolean>;
   restoreFromPreviousDatabase: () => Promise<void>;
   importDataJSON: (file: File) => Promise<void>;
   resetAllData: () => void;
@@ -1380,8 +1381,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               };
             })
           );
-          list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-          setDiscussions(list);
+          setDiscussions(sortDiscussionsNewestFirst(list));
         },
         (error) => handleListenerError(error, OperationType.LIST, 'discussions')
       )
@@ -2395,8 +2395,11 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateMember = (id: string, updated: Partial<Member>) => {
-    const existingMember = members.find(m => m.id === id);
+    const existingMember =
+      members.find(m => m.id === id) ||
+      (currentMember?.id === id && id.startsWith('auth-') && isAdminLoggedIn ? currentMember : undefined);
     if (!existingMember) return;
+    const isNewAuthRecord = !members.some(m => m.id === id) && id.startsWith('auth-');
 
     const userEmail = auth.currentUser?.email?.toLowerCase();
     const userUid = auth.currentUser?.uid;
@@ -2449,7 +2452,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const prevMembers = members;
     const prevCurrentMember = currentMember;
-    setMembers(prev => prev.map(m => (m.id === id ? merged : m)));
+    setMembers(prev => (isNewAuthRecord ? [merged, ...prev] : prev.map(m => (m.id === id ? merged : m))));
     if (currentMember?.id === id) {
       setCurrentMember(merged);
     }
@@ -2501,7 +2504,10 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       })();
     } else if (auth.currentUser?.uid) {
       const uid = auth.currentUser.uid;
+      const phoneChanged =
+        safeUpdate.phone !== undefined && safeUpdate.phone !== (existingMember.phone || '');
       void (async () => {
+        let publicSaved = false;
         try {
           await updateDoc(
             doc(db, 'members', mId),
@@ -2513,7 +2519,9 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               ownerUid: uid,
             })
           );
-          if (safeUpdate.phone !== undefined) {
+          publicSaved = true;
+
+          if (phoneChanged) {
             await updateDoc(
               doc(db, 'members', mId, 'private', 'contact'),
               cleanObj({
@@ -2524,10 +2532,27 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           }
           showToast(t('Member details updated', 'সদস্যের তথ্য সফলভাবে হালনাগাদ করা হয়েছে'), 'success');
         } catch (err) {
-          setMembers(prevMembers);
-          setCurrentMember(prevCurrentMember);
-          logFirestoreFailure(err, OperationType.UPDATE, `members/${mId}`);
-          notifyCloudSyncFailure();
+          if (!publicSaved) {
+            setMembers(prevMembers);
+            setCurrentMember(prevCurrentMember);
+            logFirestoreFailure(err, OperationType.UPDATE, `members/${mId}`);
+            notifyCloudSyncFailure();
+          } else {
+            // Public profile fields (including avatar) succeeded; revert only unsaved phone locally
+            const withoutPhone = { ...merged, phone: existingMember.phone || '' };
+            setMembers(prev => prev.map(m => (m.id === id ? withoutPhone : m)));
+            if (currentMember?.id === id) {
+              setCurrentMember(withoutPhone);
+            }
+            logFirestoreFailure(err, OperationType.UPDATE, `members/${mId}/private/contact`);
+            showToast(
+              t(
+                'Profile photo/details saved, but phone number could not be updated in private contact.',
+                'প্রোফাইল ও ছবি সংরক্ষিত হয়েছে, তবে ফোন নম্বর হালনাগাদ করা যায়নি।'
+              ),
+              'warning'
+            );
+          }
         }
       })();
     }
@@ -2743,8 +2768,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: `notif-${Date.now()}`,
       title: item.title,
       titleBn: item.titleBn,
-      message: `${item.visibility === 'members_only' ? '[Members Only] ' : ''}${item.summary || item.content.slice(0, 100)}`,
-      messageBn: `${item.visibility === 'members_only' ? '[শুধুমাত্র সদস্য] ' : ''}${item.summaryBn || item.contentBn.slice(0, 100)}`,
+      message: `${item.visibility === 'members_only' ? '[Members Only] ' : ''}${item.summary || (item.content || '').slice(0, 100)}`,
+      messageBn: `${item.visibility === 'members_only' ? '[শুধুমাত্র সদস্য] ' : ''}${item.summaryBn || (item.contentBn || '').slice(0, 100)}`,
       date: item.date || new Date().toISOString().split('T')[0],
       type: 'notice',
       pdfAttachment: item.pdfAttachment,
@@ -2998,7 +3023,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       replies: [],
     };
     const prevDiscussions = discussions;
-    setDiscussions(prev => [newPost, ...prev]);
+    setDiscussions(prev => sortDiscussionsNewestFirst([newPost, ...prev]));
     void (async () => {
       try {
         await fsSet(`discussions/${sanitizeId(newPost.id)}`, toDiscussionPayload(newPost, uid), OperationType.CREATE);
@@ -3099,59 +3124,70 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     })();
   };
 
-  const updateSettings = async (newSettings: Partial<CommunitySettings>) => {
+  const updateSettings = async (newSettings: Partial<CommunitySettings>): Promise<boolean> => {
     if (!isAdminLoggedIn) {
       showToast(t('Only Admin can update site settings.', 'শুধুমাত্র অ্যাডমিন সাইটের সেটিংস পরিবর্তন করতে পারবেন।'), 'warning');
-      return;
+      return false;
     }
 
+    const prevHeroBgAsset = heroBgAsset;
+    const prevSiteBgAsset = siteBgAsset;
+    const prevSettingsMain = settingsMain;
     const hasHeroUpdate = Object.prototype.hasOwnProperty.call(newSettings, 'heroBackground');
     const hasSiteUpdate = Object.prototype.hasOwnProperty.call(newSettings, 'siteBackground');
 
-    if (hasHeroUpdate) {
-      const val = newSettings.heroBackground;
-      // Delete previous hero background photo before saving the replacement
-      setHeroBgAsset(undefined);
-      await fsDelete('settings/heroBackground');
-      if (val) {
-        const clamped = clampStr(val, 580000);
-        setHeroBgAsset(clamped);
-        await fsSet('settings/heroBackground', { dataUrl: clamped, updatedAt: new Date().toISOString() }, OperationType.WRITE);
+    try {
+      if (hasHeroUpdate) {
+        const val = newSettings.heroBackground;
+        if (val) {
+          const clamped = clampStr(val, 580000);
+          setHeroBgAsset(clamped);
+          await fsSet('settings/heroBackground', { dataUrl: clamped, updatedAt: new Date().toISOString() }, OperationType.WRITE);
+        } else {
+          setHeroBgAsset(undefined);
+          await fsDelete('settings/heroBackground');
+        }
+        if (settingsMain.heroBackground !== undefined) {
+          const { heroBackground: _oldHb, siteBackground: _oldSb, ...cleanExisting } = settingsMain;
+          setSettingsMain(cleanExisting);
+          await fsSet('settings/main', toSettingsMainPayload(cleanExisting), OperationType.WRITE);
+        }
       }
-      if (settingsMain.heroBackground !== undefined) {
+
+      if (hasSiteUpdate) {
+        const val = newSettings.siteBackground;
+        if (val) {
+          const clamped = clampStr(val, 580000);
+          setSiteBgAsset(clamped);
+          await fsSet('settings/siteBackground', { dataUrl: clamped, updatedAt: new Date().toISOString() }, OperationType.WRITE);
+        } else {
+          setSiteBgAsset(undefined);
+          await fsDelete('settings/siteBackground');
+        }
+        if (settingsMain.siteBackground !== undefined) {
+          const { heroBackground: _oldHb, siteBackground: _oldSb, ...cleanExisting } = settingsMain;
+          setSettingsMain(cleanExisting);
+          await fsSet('settings/main', toSettingsMainPayload(cleanExisting), OperationType.WRITE);
+        }
+      }
+
+      const { heroBackground: _hb, siteBackground: _sb, ...mainUpdates } = newSettings;
+      if (Object.keys(mainUpdates).length > 0) {
         const { heroBackground: _oldHb, siteBackground: _oldSb, ...cleanExisting } = settingsMain;
-        setSettingsMain(cleanExisting);
-        await fsSet('settings/main', toSettingsMainPayload(cleanExisting), OperationType.WRITE);
+        const mergedMain = { ...cleanExisting, ...mainUpdates };
+        setSettingsMain(mergedMain);
+        await fsSet('settings/main', toSettingsMainPayload(mergedMain), OperationType.WRITE);
       }
-    }
 
-    if (hasSiteUpdate) {
-      const val = newSettings.siteBackground;
-      // Delete previous site background photo before saving the replacement
-      setSiteBgAsset(undefined);
-      await fsDelete('settings/siteBackground');
-      if (val) {
-        const clamped = clampStr(val, 580000);
-        setSiteBgAsset(clamped);
-        await fsSet('settings/siteBackground', { dataUrl: clamped, updatedAt: new Date().toISOString() }, OperationType.WRITE);
+      if (!hasHeroUpdate && !hasSiteUpdate) {
+        showToast(t('Community settings saved to cloud database', 'কমিউনিটির সেটিংস ক্লাউড ডেটাবেসে সংরক্ষিত হয়েছে'), 'success');
       }
-      if (settingsMain.siteBackground !== undefined) {
-        const { heroBackground: _oldHb, siteBackground: _oldSb, ...cleanExisting } = settingsMain;
-        setSettingsMain(cleanExisting);
-        await fsSet('settings/main', toSettingsMainPayload(cleanExisting), OperationType.WRITE);
-      }
-    }
-
-    const { heroBackground: _hb, siteBackground: _sb, ...mainUpdates } = newSettings;
-    if (Object.keys(mainUpdates).length > 0) {
-      const { heroBackground: _oldHb, siteBackground: _oldSb, ...cleanExisting } = settingsMain;
-      const mergedMain = { ...cleanExisting, ...mainUpdates };
-      setSettingsMain(mergedMain);
-      await fsSet('settings/main', toSettingsMainPayload(mergedMain), OperationType.WRITE);
-    }
-
-    if (!hasHeroUpdate && !hasSiteUpdate) {
-      showToast(t('Community settings saved to cloud database', 'কমিউনিটির সেটিংস ক্লাউড ডেটাবেসে সংরক্ষিত হয়েছে'), 'success');
+      return true;
+    } catch (err) {
+      setHeroBgAsset(prevHeroBgAsset);
+      setSiteBgAsset(prevSiteBgAsset);
+      setSettingsMain(prevSettingsMain);
+      throw err;
     }
   };
 
@@ -3247,11 +3283,27 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ),
         'success'
       );
-    } catch {
-      showToast(
-        t('Could not import JSON backup file.', 'JSON ব্যাকআপ ফাইল ইমপোর্ট করা যায়নি।'),
-        'warning'
-      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : String(err || '').toLowerCase();
+      if (err instanceof SyntaxError || msg.includes('json')) {
+        showToast(
+          t('The selected file is not a valid JSON file.', 'নির্বাচিত ফাইলটি সঠিক JSON ফরম্যাটে নেই।'),
+          'warning'
+        );
+      } else if (msg.includes('permission') || msg.includes('missing or insufficient')) {
+        showToast(
+          t(
+            'Cloud database denied backup import. Make sure you are signed in with an authorized Admin Gmail and latest firestore.rules are published.',
+            'ক্লাউড ডেটাবেস ব্যাকআপ ইমপোর্টে অনুমতি দেয়নি। অনুমোদিত অ্যাডমিন Gmail দিয়ে লগইন ও firestore.rules প্রকাশ করা আছে কিনা পরীক্ষা করুন।'
+          ),
+          'warning'
+        );
+      } else {
+        showToast(
+          t('Could not import JSON backup file. Please check the file contents and database connection.', 'JSON ব্যাকআপ ফাইল ইমপোর্ট করা যায়নি। ফাইল ও ডেটাবেস সংযোগ পরীক্ষা করুন।'),
+          'warning'
+        );
+      }
     }
   };
 

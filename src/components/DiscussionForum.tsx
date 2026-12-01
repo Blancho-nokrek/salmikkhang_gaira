@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useCommunity } from '../context/CommunityContext';
 import { DiscussionPost } from '../types';
 import { resolveDiscussionAuthor, resolveReplyAuthor } from '../lib/memberDisplay';
+import { sortDiscussionsNewestFirst } from '../lib/discussionSort';
 import {
   Check,
   Droplet,
@@ -40,6 +41,11 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({
   const [newPostCategory, setNewPostCategory] = useState<DiscussionPost['category']>('General');
   const [replyInputs, setReplyInputs] = useState<{ [key: string]: string }>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const sortedDiscussions = useMemo(
+    () => sortDiscussionsNewestFirst(discussions),
+    [discussions]
+  );
 
   const liveCurrentMember =
     (currentMember && members.find((m) => m.id === currentMember.id)) || currentMember;
@@ -136,7 +142,7 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({
         )}
 
         {/* Discussions List */}
-        {discussions.length === 0 ? (
+        {sortedDiscussions.length === 0 ? (
           <div className="glass-card p-10 rounded-3xl border border-white/40 dark:border-white/10 text-center space-y-2 backdrop-blur-2xl">
             <MessageSquare className="w-8 h-8 mx-auto text-slate-400 opacity-60" />
             <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">
@@ -145,7 +151,7 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
-            {discussions.map((post) => {
+            {sortedDiscussions.map((post) => {
               const author = resolveDiscussionAuthor(members, post);
               const canDeletePost =
                 !readOnly &&

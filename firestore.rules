@@ -369,8 +369,7 @@ service cloud.firestore {
           incoming().memberNo == existing().memberNo &&
           (
             (incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid']) && incoming().ownerUid == request.auth.uid) ||
-            (!isPresident() &&
-              incoming().diff(existing()).affectedKeys().hasOnly(['village', 'bloodGroup', 'bio', 'avatar', 'ownerUid']) &&
+            (incoming().diff(existing()).affectedKeys().hasOnly(['village', 'bloodGroup', 'bio', 'avatar', 'ownerUid']) &&
               (!('ownerUid' in incoming().diff(existing()).affectedKeys()) || incoming().ownerUid == request.auth.uid))
           ))
       );
@@ -392,8 +391,7 @@ service cloud.firestore {
             (!('ownerEmail' in existing()) || incoming().ownerEmail == existing().ownerEmail) &&
             (
               (incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid']) && incoming().ownerUid == request.auth.uid) ||
-              (!isPresident() &&
-                incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'ownerUid']) &&
+              (incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'ownerUid']) &&
                 (!('ownerUid' in incoming().diff(existing()).affectedKeys()) || incoming().ownerUid == request.auth.uid))
             ))
         );
