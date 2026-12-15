@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useCommunity } from '../context/CommunityContext';
 import { VillageResidentsManager } from './VillageResidentsManager';
 import { TreasuryFundsManager } from './TreasuryFundsManager';
@@ -31,6 +32,7 @@ import {
   Award,
   Edit3,
   Check,
+  CheckCheck,
   DollarSign,
   LogOut,
   FileText,
@@ -42,6 +44,8 @@ import {
   Plus,
   Edit2,
   Upload,
+  Camera,
+  Loader2,
   AlertTriangle,
   Clock,
   Layers,
@@ -124,6 +128,7 @@ export const MemberPortal: React.FC = () => {
 
   // Edit profile state
   const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [avatarUploading, setAvatarUploading] = useState(false);
   const [editPhone, setEditPhone] = useState(currentMember?.phone || '');
   const [editVillage, setEditVillage] = useState(currentMember?.village || '');
   const [editBlood, setEditBlood] = useState(currentMember?.bloodGroup || '');
@@ -147,6 +152,15 @@ export const MemberPortal: React.FC = () => {
   const canManageGallery = canManageGalleryPermission();
 
   useEffect(() => {
+    if (!notificationOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNotificationOpen(false);
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [notificationOpen]);
+
+  useEffect(() => {
     if (activeTab === 'residents' && !canAccessDataCollectorTab) {
       setActiveTab('wall');
     } else if (activeTab === 'projects' && !canManageProjects) {
@@ -157,12 +171,14 @@ export const MemberPortal: React.FC = () => {
   }, [activeTab, canAccessDataCollectorTab, canManageProjects, canManageGallery]);
 
   useEffect(() => {
+    if (isEditingProfile) return;
     setEditPhone(currentMember?.phone || '');
     setEditVillage(currentMember?.village || '');
     setEditBlood(currentMember?.bloodGroup || '');
     setEditBio(currentMember?.bio || '');
     setEditAvatar(currentMember?.avatar || '');
   }, [
+    isEditingProfile,
     currentMember?.id,
     currentMember?.phone,
     currentMember?.village,
@@ -174,8 +190,8 @@ export const MemberPortal: React.FC = () => {
   // 1. MEMBER LOGIN GATEWAY (Explicit Continue with Google + Admin-verified Membership)
   if (!currentMember || (!isMemberSessionUnlocked && !previewMemberId)) {
     return (
-      <div className="max-w-xl mx-auto py-8 sm:py-16 px-4 transition-colors">
-        <div className="glass-card p-5 sm:p-10 rounded-3xl border border-white/40 dark:border-white/10 shadow-2xl space-y-5 sm:space-y-6">
+      <div className="portal-permission-theme max-w-xl mx-auto py-8 sm:py-16 px-4 transition-colors">
+        <div className="glass-card p-5 sm:p-10 rounded-3xl border border-purple-400/30 dark:border-purple-500/30 shadow-2xl space-y-5 sm:space-y-6">
           <div className="text-center space-y-2">
             <img
               src={logoImg}
@@ -401,22 +417,29 @@ export const MemberPortal: React.FC = () => {
   }
 
   const handleProfileAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+    const inputEl = e.currentTarget;
+    const file = inputEl.files?.[0];
+    if (!file || !currentMember) return;
+    setAvatarUploading(true);
     try {
       const compressed = await compressImage(file, 480, 220_000);
       setEditAvatar(compressed);
-      showToast(
-        t('Profile photo ready — click Save Changes to save.', 'প্রোফাইল ছবি প্রস্তুত — সংরক্ষণ করতে Save Changes-এ ক্লিক করুন।'),
-        'info'
-      );
+      updateMember(currentMember.id, { avatar: compressed });
     } catch (err) {
       showToast(
         formatFileUploadError(err, t, 'Could not process this profile photo.', 'প্রোফাইল ছবিটি প্রসেস করা যায়নি।'),
         'warning'
       );
+    } finally {
+      setAvatarUploading(false);
+      inputEl.value = '';
     }
+  };
+
+  const handleRemoveAvatar = () => {
+    if (!currentMember) return;
+    setEditAvatar('');
+    updateMember(currentMember.id, { avatar: '' });
   };
 
   const handleSaveProfile = () => {
@@ -515,8 +538,8 @@ export const MemberPortal: React.FC = () => {
   };
 
   const handlePortalImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+    const inputEl = e.currentTarget;
+    const file = inputEl.files?.[0];
     if (!file) return;
     try {
       const compressed = await compressImage(file, 1280, 350_000);
@@ -526,12 +549,14 @@ export const MemberPortal: React.FC = () => {
         formatFileUploadError(err, t, 'Could not process this image file.', 'ছবিটি প্রসেস করা যায়নি।'),
         'warning'
       );
+    } finally {
+      inputEl.value = '';
     }
   };
 
   const handlePortalPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+    const inputEl = e.currentTarget;
+    const file = inputEl.files?.[0];
     if (!file) return;
     try {
       const pdfAttachment = await readPdfAsDataUrl(file);
@@ -546,6 +571,8 @@ export const MemberPortal: React.FC = () => {
         ),
         'warning'
       );
+    } finally {
+      inputEl.value = '';
     }
   };
 
@@ -621,88 +648,98 @@ export const MemberPortal: React.FC = () => {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8 transition-colors">
+    <div className="portal-permission-theme max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8 transition-colors">
       
-      {/* 1. Top Bar with Welcome & Member Notification Center */}
-      <div className="grid lg:grid-cols-12 gap-5 sm:gap-8 items-start">
+      {/* 1. Top Bar with Welcome & Member Notification Center (Permission Panel Theme) */}
+      <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
         
         {/* Welcome message & member info */}
-        <div className="lg:col-span-7 space-y-3 sm:space-y-4 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-bold text-emerald-950 dark:text-emerald-400 uppercase tracking-wider">
-              <img src={logoImg} alt="Salmikkhang Logo" className="w-6 h-6 rounded-full object-contain shrink-0" />
-              <span>{t('SALMIKKHANG MEMBER PORTAL', 'সালমিকখাং সদস্য প্যানেল')}</span>
-            </span>
-            <div className="flex items-center gap-2 sm:gap-3">
-              {/* Phone Background Alerts Toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  if (deviceAlertsEnabled && deviceNotificationPermission === 'granted') {
-                    disableDeviceAlerts();
-                  } else {
-                    void enableDeviceAlerts();
-                  }
-                }}
-                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                  deviceAlertsEnabled && deviceNotificationPermission === 'granted'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
-                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                {deviceAlertsEnabled && deviceNotificationPermission === 'granted'
-                  ? t('Phone Alerts On', 'অ্যালার্ট চালু')
-                  : t('Enable Phone Alerts', 'ফোন অ্যালার্ট')}
-              </button>
+        <div className="lg:col-span-7 p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-purple-950/90 to-emerald-950 text-white rounded-3xl border border-purple-500/30 shadow-xl space-y-3.5 min-w-0 flex flex-col justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 px-3 py-1 bg-purple-500/20 border border-purple-300/30 rounded-full text-[11px] font-bold text-purple-200 uppercase tracking-wider">
+                <img src={logoImg} alt="Salmikkhang Logo" className="w-5 h-5 rounded-full object-contain shrink-0" />
+                <span>{t('SALMIKKHANG MEMBER PORTAL', 'সালমিকখাং সদস্য প্যানেল')}</span>
+              </span>
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                {/* Phone Background Alerts Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (deviceAlertsEnabled && deviceNotificationPermission === 'granted') {
+                      disableDeviceAlerts();
+                    } else {
+                      void enableDeviceAlerts();
+                    }
+                  }}
+                  className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    deviceAlertsEnabled && deviceNotificationPermission === 'granted'
+                      ? 'bg-[#c988d6] border-purple-300/60 text-slate-950'
+                      : 'bg-white/10 border-white/20 text-purple-100 hover:bg-white/20'
+                  }`}
+                >
+                  {deviceAlertsEnabled && deviceNotificationPermission === 'granted'
+                    ? t('Phone Alerts On', 'অ্যালার্ট চালু')
+                    : t('Enable Phone Alerts', 'ফোন অ্যালার্ট')}
+                </button>
 
-              {/* Notification Bell Button */}
-              <button
-                onClick={() => setNotificationOpen(!notificationOpen)}
-                className="relative p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-slate-700 transition-colors"
-                title="Member Notifications & PDF Circulars"
-                aria-label="Member Notifications"
-              >
-                <Bell className="w-4 h-4 text-emerald-800 dark:text-emerald-400" />
-                {unreadNotifsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-600 text-white text-[10px] font-black rounded-full flex items-center justify-center animate-pulse">
-                    {unreadNotifsCount}
-                  </span>
-                )}
-              </button>
+                {/* Notification Bell Button */}
+                <button
+                  type="button"
+                  onClick={() => setNotificationOpen(prev => !prev)}
+                  className={`relative p-2 rounded-xl border transition-colors ${
+                    notificationOpen
+                      ? 'bg-[#c988d6] border-purple-200 text-slate-950'
+                      : 'bg-white/10 border-white/20 text-purple-100 hover:bg-white/20'
+                  }`}
+                  title={t('Member Notifications & PDF Circulars', 'সদস্য নোটিফিকেশন ও পরিপত্র')}
+                  aria-label="Member Notifications"
+                  aria-expanded={notificationOpen}
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadNotifsCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center shadow-sm ring-2 ring-slate-950">
+                      {unreadNotifsCount}
+                    </span>
+                  )}
+                </button>
 
-              <button
-                onClick={() => setCurrentView('website')}
-                className="text-xs font-semibold text-slate-900 dark:text-slate-400 hover:text-emerald-900 dark:hover:text-emerald-300 underline whitespace-nowrap"
-              >
-                ← {t('Public Website', 'মূল ওয়েবসাইট')}
-              </button>
-              <button
-                onClick={logoutMember}
-                className="flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:text-rose-900 whitespace-nowrap"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>{t('Logout', 'লগআউট')}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setCurrentView('website')}
+                  className="text-xs font-semibold text-purple-200 hover:text-white underline whitespace-nowrap"
+                >
+                  ← {t('Public Website', 'মূল ওয়েবসাইট')}
+                </button>
+                <button
+                  type="button"
+                  onClick={logoutMember}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-xs font-bold text-rose-200 whitespace-nowrap transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>{t('Logout', 'লগআউট')}</span>
+                </button>
+              </div>
             </div>
+
+            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              {t('Welcome back,', 'স্বাগতম,')} <span className="text-[#d79ae4]">{currentMember.name}</span>
+            </h1>
+
+            <p className="text-slate-200/90 text-xs sm:text-sm leading-relaxed">
+              {t(
+                'Stay connected with Gaira & Jolchotro youth activities, read official PDF circulars, RSVP for drives, and engage in discussions.',
+                'গাইরা ও জলছত্রের তরুণদের সাথে যুক্ত থাকুন, অফিসিয়াল PDF পরিপত্র পড়ুন, অনুষ্ঠানে অংশ নিন এবং মতবিনিময়ে যুক্ত থাকুন।'
+              )}
+            </p>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-slate-100 tracking-tight">
-            {t('Welcome back,', 'স্বাগতম,')} <span className="text-emerald-900 dark:text-emerald-400">{currentMember.name}</span>
-          </h1>
-
-          <p className="text-slate-800 dark:text-slate-300 text-xs sm:text-sm leading-relaxed">
-            {t(
-              'Stay connected with Gaira & Jolchotro youth activities, read official PDF circulars, RSVP for drives, and engage in discussions.',
-              'গাইরা ও জলছত্রের তরুণদের সাথে যুক্ত থাকুন, অফিসিয়াল PDF পরিপত্র পড়ুন, অনুষ্ঠানে অংশ নিন এবং মতবিনিময়ে যুক্ত থাকুন।'
-            )}
-          </p>
-
           {previewMemberId && (
-            <div className="inline-flex items-center gap-2 p-2.5 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl border border-emerald-100 dark:border-emerald-900 text-xs">
+            <div className="inline-flex items-center gap-2 p-2.5 bg-white/10 rounded-2xl border border-purple-300/30 text-xs self-start">
               <button
                 type="button"
                 onClick={resetPreviewMember}
-                className="px-3 py-1 rounded-lg font-bold bg-slate-900 dark:bg-slate-700 text-white hover:bg-slate-800 transition-colors"
+                className="px-3 py-1 rounded-lg font-bold bg-[#c988d6] text-slate-950 hover:brightness-105 transition-all"
               >
                 {t('Exit Preview', 'প্রিভিউ বন্ধ')}
               </button>
@@ -710,56 +747,83 @@ export const MemberPortal: React.FC = () => {
           )}
         </div>
 
-        {/* Digital Membership ID Card */}
+        {/* Digital Membership ID Card (Permission Panel Theme + Direct 1-Click Photo Upload) */}
         <div className="lg:col-span-5">
-          <div className="bg-gradient-to-br from-emerald-800 via-emerald-900 to-teal-950 text-white rounded-3xl p-6 shadow-xl border border-emerald-700/50 relative overflow-hidden">
-            <div className="absolute right-[-20px] bottom-[-20px] opacity-10 pointer-events-none">
+          <div className="h-full bg-gradient-to-br from-slate-900 via-purple-950/95 to-emerald-950 text-white rounded-3xl p-6 shadow-xl border border-purple-500/35 relative overflow-hidden flex flex-col justify-between">
+            <div className="absolute right-[-20px] bottom-[-20px] opacity-10 pointer-events-none text-purple-200">
               <Shield className="w-56 h-56" />
             </div>
 
-            <div className="flex items-center justify-between pb-4 border-b border-emerald-700/60">
-              <div className="flex items-center gap-2">
-                <img
-                  src={logoImg}
-                  alt="Salmikkhang Logo"
-                  className="w-8 h-8 rounded-full object-contain ring-1 ring-white/30 shrink-0"
-                />
-                <div className="font-extrabold text-xs tracking-wider uppercase text-emerald-200">
-                  Salmikkhang Youth Council
+            <div>
+              <div className="flex items-center justify-between pb-4 border-b border-white/15">
+                <div className="flex items-center gap-2">
+                  <img
+                    src={logoImg}
+                    alt="Salmikkhang Logo"
+                    className="w-8 h-8 rounded-full object-contain ring-1 ring-purple-300/40 shrink-0"
+                  />
+                  <div className="font-extrabold text-xs tracking-wider uppercase text-purple-200">
+                    Salmikkhang Youth Council
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono uppercase bg-purple-500/25 border border-purple-300/30 px-2.5 py-0.5 rounded-lg text-purple-100">
+                  {currentMember.memberNo}
+                </span>
+              </div>
+
+              <div className="pt-4 flex items-center gap-4">
+                <label
+                  className="relative w-16 h-16 rounded-2xl bg-white/10 border border-purple-300/35 flex items-center justify-center text-2xl font-black shrink-0 overflow-hidden cursor-pointer group hover:border-[#c988d6] transition-all"
+                  title={t('Click to upload or change profile photo', 'প্রোফাইল ছবি আপলোড বা পরিবর্তন করতে ক্লিক করুন')}
+                >
+                  {currentMember.avatar ? (
+                    <img src={currentMember.avatar} alt={currentMember.name} className="w-full h-full object-cover" />
+                  ) : (
+                    currentMember.name?.[0] || 'M'
+                  )}
+                  <span className="absolute inset-0 bg-slate-950/55 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                    {avatarUploading ? (
+                      <Loader2 className="w-5 h-5 text-[#d79ae4] animate-spin" />
+                    ) : (
+                      <Camera className="w-5 h-5 text-white" />
+                    )}
+                  </span>
+                  <span className="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-[#c988d6] text-slate-950 flex items-center justify-center shadow-md ring-2 ring-slate-950/80">
+                    {avatarUploading ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Camera className="w-3 h-3" />
+                    )}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={avatarUploading}
+                    onChange={handleProfileAvatarUpload}
+                    className="sr-only"
+                  />
+                </label>
+
+                <div className="space-y-0.5 min-w-0">
+                  <h3 className="text-lg font-black tracking-tight text-white truncate">{currentMember.name}</h3>
+                  <div className="text-xs text-[#d79ae4] font-bold">{currentMember.role}</div>
+                  <div className="text-[11px] text-slate-200/85 flex items-center gap-2 flex-wrap">
+                    <span>📍 {currentMember.village}, Madhupur</span>
+                    <span>🩸 {currentMember.bloodGroup}</span>
+                  </div>
                 </div>
               </div>
-              <span className="text-[10px] font-mono uppercase bg-emerald-700/80 px-2 py-0.5 rounded text-emerald-100">
-                {currentMember.memberNo}
-              </span>
             </div>
 
-            <div className="pt-4 flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-2xl font-black shrink-0 overflow-hidden">
-                {currentMember.avatar ? (
-                  <img src={currentMember.avatar} alt={currentMember.name} className="w-full h-full object-cover" />
-                ) : (
-                  currentMember.name?.[0] || 'M'
-                )}
-              </div>
-
-              <div className="space-y-0.5">
-                <h3 className="text-lg font-black tracking-tight">{currentMember.name}</h3>
-                <div className="text-xs text-emerald-300 font-semibold">{currentMember.role}</div>
-                <div className="text-[11px] text-emerald-200/80 flex items-center gap-2">
-                  <span>📍 {currentMember.village}, Madhupur</span>
-                  <span>🩸 {currentMember.bloodGroup}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-4 border-t border-emerald-700/60 flex items-center justify-between gap-2 text-[11px] text-emerald-200/90">
+            <div className="mt-4 pt-4 border-t border-white/15 flex items-center justify-between gap-2 text-[11px] text-purple-200/90">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-emerald-200/80">{t('Status:', 'অবস্থা:')}</span>
+                <span className="text-slate-300">{t('Status:', 'অবস্থা:')}</span>
                 <MemberStatusBadge status={currentMember.status} t={t} variant="onDark" />
               </div>
               <button
+                type="button"
                 onClick={() => setIsEditingProfile(!isEditingProfile)}
-                className="text-xs font-bold text-white hover:underline flex items-center gap-1 shrink-0"
+                className="text-xs font-bold text-[#d79ae4] hover:text-white flex items-center gap-1 shrink-0 transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>{isEditingProfile ? t('Close Editor', 'বন্ধ করুন') : t('Edit My Details', 'তথ্য এডিট')}</span>
@@ -770,74 +834,128 @@ export const MemberPortal: React.FC = () => {
 
       </div>
 
-      {/* NOTIFICATION POPUP MODAL */}
-      {notificationOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto max-h-[92dvh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Bell className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
-                <h3 className="font-extrabold text-base text-slate-900 dark:text-slate-100">
-                  {t('Member Notifications & PDF Circulars', 'সদস্য নোটিফিকেশন ও পরিপত্র')}
-                </h3>
+      {/* NOTIFICATION CENTER TRAY (Portaled to body & anchored top-right so it never gets stuck in the middle) */}
+      {notificationOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[80] bg-slate-950/45 backdrop-blur-[2px]"
+          onClick={() => setNotificationOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('Member Notifications & PDF Circulars', 'সদস্য নোটিফিকেশন ও পরিপত্র')}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed top-16 sm:top-20 right-3 left-3 sm:left-auto sm:right-6 sm:w-[430px] max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-6rem)] flex flex-col rounded-3xl overflow-hidden shadow-2xl border border-purple-500/35 bg-white dark:bg-slate-950 text-slate-950 dark:text-slate-100 animate-in fade-in slide-in-from-top-2"
+          >
+            {/* Sticky Permission-Themed Header */}
+            <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-purple-950/95 to-emerald-950 text-white border-b border-purple-500/30 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-purple-500/25 border border-purple-300/30 flex items-center justify-center shrink-0">
+                  <Bell className="w-4 h-4 text-[#d79ae4]" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-extrabold text-sm text-white truncate">
+                    {t('Notifications & Circulars', 'নোটিফিকেশন ও পরিপত্র')}
+                  </h3>
+                  <p className="text-[10px] text-purple-200/85">
+                    {unreadNotifsCount > 0
+                      ? t(`${unreadNotifsCount} unread update(s)`, `${unreadNotifsCount}টি অপঠিত নোটিফিকেশন`)
+                      : t('All caught up', 'সব নোটিফিকেশন পড়া হয়েছে')}
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setNotificationOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 transition-colors shrink-0"
+                aria-label={t('Close notifications', 'নোটিফিকেশন বন্ধ করুন')}
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {notifications.length === 0 ? (
-              <div className="py-8 text-center text-slate-400 text-xs">
-                {t('No notifications yet.', 'কোনো নতুন নোটিফিকেশন নেই।')}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex justify-end gap-2 text-[11px]">
+            {/* Quick Action Bar */}
+            {notifications.length > 0 && (
+              <div className="px-4 py-2.5 bg-purple-50/70 dark:bg-slate-900/90 border-b border-purple-200/60 dark:border-purple-500/20 flex items-center justify-between gap-2 text-[11px] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotificationOpen(false);
+                    setActiveTab('notices');
+                  }}
+                  className="font-bold text-purple-800 dark:text-[#d79ae4] hover:underline"
+                >
+                  {t('Open Notice Board →', 'নোটিশ বোর্ডে যান →')}
+                </button>
+                <div className="flex items-center gap-3">
+                  {unreadNotifsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        notifications.filter(n => !n.read).forEach(n => markNotificationAsRead(n.id));
+                      }}
+                      className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      <CheckCheck className="w-3.5 h-3.5" />
+                      <span>{t('Mark all read', 'সব পঠিত')}</span>
+                    </button>
+                  )}
                   <button
+                    type="button"
                     onClick={clearAllNotifications}
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400"
                   >
                     {t('Clear all', 'সব মুছুন')}
                   </button>
                 </div>
+              </div>
+            )}
 
-                {notifications.map(n => (
+            {/* Scrollable Notifications List */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-slate-50/70 dark:bg-slate-950">
+              {notifications.length === 0 ? (
+                <div className="py-10 text-center space-y-2">
+                  <Bell className="w-8 h-8 text-purple-400/60 mx-auto" />
+                  <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                    {t('No notifications yet.', 'কোনো নতুন নোটিফিকেশন নেই।')}
+                  </p>
+                </div>
+              ) : (
+                notifications.map(n => (
                   <div
                     key={n.id}
-                    className={`p-4 rounded-2xl border transition-all space-y-2 text-xs ${
+                    className={`p-3.5 rounded-2xl border transition-all space-y-2 text-xs ${
                       !n.read
-                        ? 'bg-emerald-50/60 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800'
-                        : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 opacity-80'
+                        ? 'bg-purple-50/80 dark:bg-purple-950/35 border-purple-300/70 dark:border-purple-500/40 shadow-xs'
+                        : 'bg-white dark:bg-slate-900/70 border-slate-200/80 dark:border-slate-800 opacity-85'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <div className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                          {!n.read && <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />}
-                          <span>{t(n.title, n.titleBn)}</span>
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-bold text-xs sm:text-sm text-slate-950 dark:text-slate-100 flex items-center gap-1.5">
+                          {!n.read && <span className="w-2 h-2 rounded-full bg-[#c988d6] shrink-0" />}
+                          <span className="leading-snug">{t(n.title, n.titleBn)}</span>
                         </div>
-                        <div className="text-[10px] text-slate-400">{n.date} · {n.type.toUpperCase()}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{n.date} · {n.type.toUpperCase()}</div>
                       </div>
                       {!n.read && (
                         <button
+                          type="button"
                           onClick={() => markNotificationAsRead(n.id)}
-                          className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
+                          className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/60 text-[10px] font-bold text-purple-800 dark:text-purple-200 hover:brightness-105 shrink-0"
                         >
-                          {t('Mark as read', 'পঠিত')}
+                          {t('Mark read', 'পঠিত')}
                         </button>
                       )}
                     </div>
 
-                    <p className="text-slate-600 dark:text-slate-300 text-xs">{t(n.message, n.messageBn)}</p>
+                    <p className="text-slate-700 dark:text-slate-300 text-xs leading-relaxed">{t(n.message, n.messageBn)}</p>
 
                     {/* PDF Attachment in notification */}
                     {n.pdfAttachment && (
-                      <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-rose-200 dark:border-rose-900 flex items-center justify-between gap-3 mt-2">
-                        <div className="flex items-center gap-2 truncate">
-                          <FileText className="w-4 h-4 text-rose-600 shrink-0" />
+                      <div className="p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-rose-200 dark:border-rose-900/70 flex items-center justify-between gap-3 mt-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FileText className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                           <span className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
                             {n.pdfAttachment.fileName}
                           </span>
@@ -846,7 +964,7 @@ export const MemberPortal: React.FC = () => {
                           href={n.pdfAttachment.dataUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-lg shrink-0 flex items-center gap-1"
+                          className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-lg shrink-0 flex items-center gap-1"
                         >
                           <ExternalLink className="w-3 h-3" />
                           <span>{t('Open PDF', 'PDF খুলুন')}</span>
@@ -854,23 +972,24 @@ export const MemberPortal: React.FC = () => {
                       </div>
                     )}
                   </div>
-                ))}
-              </div>
-            )}
+                ))
+              )}
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Edit Profile Form Popup (Inline) */}
       {isEditingProfile && (
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
-          <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
+        <div className="glass-card p-6 rounded-3xl border border-purple-400/35 dark:border-purple-500/35 space-y-4">
+          <h3 className="font-extrabold text-sm text-slate-950 dark:text-slate-100">
             {t('Update Your Contact & Community Profile', 'আপনার যোগাযোগের তথ্য সম্পাদনা')}
           </h3>
 
           {/* Profile Photo Upload & Preview */}
-          <div className="flex flex-wrap items-center gap-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-800 text-white flex items-center justify-center text-xl font-black shrink-0 overflow-hidden border border-emerald-500/30 shadow-inner">
+          <div className="flex flex-wrap items-center gap-4 p-3.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-500/30">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-slate-900 via-purple-950 to-emerald-950 text-white flex items-center justify-center text-xl font-black shrink-0 overflow-hidden border border-purple-400/40 shadow-inner">
               {editAvatar ? (
                 <img src={editAvatar} alt={currentMember.name} className="w-full h-full object-cover" />
               ) : (
@@ -878,16 +997,27 @@ export const MemberPortal: React.FC = () => {
               )}
             </div>
             <div className="flex-1 min-w-[200px] space-y-1.5">
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                 {t('Profile Photo', 'প্রোফাইল ছবি')}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl cursor-pointer transition-colors">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{editAvatar ? t('Change Photo', 'ছবি পরিবর্তন করুন') : t('Upload Photo', 'ছবি আপলোড করুন')}</span>
+                <label className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#c988d6] hover:brightness-105 text-slate-950 font-extrabold text-xs rounded-xl cursor-pointer transition-all shadow-sm ${avatarUploading ? 'opacity-60 pointer-events-none' : ''}`}>
+                  {avatarUploading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {avatarUploading
+                      ? t('Uploading...', 'আপলোড হচ্ছে...')
+                      : editAvatar
+                      ? t('Change Photo', 'ছবি পরিবর্তন করুন')
+                      : t('Upload Photo', 'ছবি আপলোড করুন')}
+                  </span>
                   <input
                     type="file"
-                    accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif"
+                    accept="image/*"
+                    disabled={avatarUploading}
                     onChange={handleProfileAvatarUpload}
                     className="sr-only"
                   />
@@ -895,15 +1025,16 @@ export const MemberPortal: React.FC = () => {
                 {editAvatar && (
                   <button
                     type="button"
-                    onClick={() => setEditAvatar('')}
+                    disabled={avatarUploading}
+                    onClick={handleRemoveAvatar}
                     className="px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-900/50 transition-colors"
                   >
                     {t('Remove Photo', 'ছবি মুছুন')}
                   </button>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {t('JPG or PNG from your device (auto-compressed). Click Save Changes below to update.', 'ডিভাইস থেকে JPG বা PNG ছবি নির্বাচন করে নিচে Save Changes-এ ক্লিক করুন।')}
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                {t('Select any photo from your device — it compresses and saves automatically.', 'ডিভাইস থেকে যেকোনো ছবি নির্বাচন করুন — এটি স্বয়ংক্রিয়ভাবে কম্প্রেস হয়ে সাথে সাথেই সংরক্ষিত হবে।')}
               </p>
             </div>
           </div>
@@ -1007,8 +1138,8 @@ export const MemberPortal: React.FC = () => {
                   onClick={() => setActiveTab(tab.id as any)}
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all text-left ${
                     active
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md font-bold border border-emerald-400/30'
-                      : 'text-slate-950 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/5 hover:text-emerald-900 dark:hover:text-emerald-400'
+                      ? 'bg-[#c988d6] text-slate-950 shadow-md font-extrabold border border-purple-300/60'
+                      : 'text-slate-950 dark:text-slate-200 hover:bg-purple-500/10 dark:hover:bg-purple-500/15 hover:text-purple-900 dark:hover:text-[#d79ae4]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -1016,7 +1147,7 @@ export const MemberPortal: React.FC = () => {
                     <span className="truncate">{t(tab.labelEn, tab.labelBn)}</span>
                   </div>
                   {tab.count !== undefined && (
-                    <span className={`text-[10px] shrink-0 ${active ? 'text-emerald-100 font-bold' : 'text-slate-700 dark:text-slate-400'}`}>
+                    <span className={`text-[10px] shrink-0 px-1.5 py-0.5 rounded-full ${active ? 'bg-slate-950/80 text-purple-200 font-bold' : 'text-slate-700 dark:text-slate-400'}`}>
                       {tab.count}
                     </span>
                   )}

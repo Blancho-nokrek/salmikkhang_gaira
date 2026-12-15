@@ -287,17 +287,17 @@ export const VillageResidentsManager: React.FC<VillageResidentsManagerProps> = (
     <div className="space-y-6">
       
       {/* Top Banner & Security Indicator */}
-      <div className="p-5 sm:p-6 bg-gradient-to-r from-emerald-900 to-teal-950 text-white rounded-3xl shadow-sm border border-emerald-800/60 relative overflow-hidden">
+      <div className="p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-purple-950/90 to-emerald-950 text-white rounded-3xl shadow-xl border border-purple-500/30 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-800/80 rounded-full text-emerald-200 text-xs font-semibold">
-              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-500/20 border border-purple-300/30 rounded-full text-purple-200 text-xs font-semibold">
+              <ShieldCheck className="w-4 h-4 text-[#d79ae4]" />
               <span>{t('Confidential Citizen Records — Restricted to Members & Admin', 'গোপনীয় নাগরিক তথ্য ভাণ্ডার — শুধুমাত্র সদস্য ও অ্যাডমিনদের দর্শনীয়')}</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
               {t('Village Citizen & Household Directory', 'গ্রামবাসী ও সাধারণ নাগরিক তথ্য ভাণ্ডার')}
             </h2>
-            <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
               {t(
                 'Comprehensive village household census across Gaira and Jolchotro for emergency medical relief, winter clothes distribution, blood donors, and social welfare programs.',
                 'গাইরা, জলছত্র ও আশপাশের গ্রামবাসীদের প্রয়োজনীয় পারিবারিক তথ্য, পেশা, জরুরি সহায়তাযোগ্যতা ও রক্তের গ্রুপের সমন্বিত ডাটাবেস।'

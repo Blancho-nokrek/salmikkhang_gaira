@@ -71,20 +71,20 @@ h1, h2 { text-wrap: balance; }
 html:not(.dark) :is(header, main, .glass-card, .glass-surface) :not(footer):not(.bg-emerald-950):not(.bg-emerald-900):not(.bg-emerald-800):not([class*="bg-slate-900"]):not([class*="from-emerald-9"]):not([class*="from-emerald-8"]) {
   --tw-text-opacity: 1;
 }
-html:not(.dark) .text-slate-400:not(footer *):not([class*="bg-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *):not(.bg-rose-950\/70 *) {
+html:not(.dark) .text-slate-400:not(footer *):not([class*="bg-slate-900"] *):not([class*="from-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *):not(.bg-rose-950\/70 *) {
   color: #334155;
 }
-html:not(.dark) .text-slate-500:not(footer *):not([class*="bg-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
+html:not(.dark) .text-slate-500:not(footer *):not([class*="bg-slate-900"] *):not([class*="from-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
   color: #0f172a;
 }
-html:not(.dark) .text-slate-600:not(footer *):not([class*="bg-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
+html:not(.dark) .text-slate-600:not(footer *):not([class*="bg-slate-900"] *):not([class*="from-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
   color: #020617;
 }
-html:not(.dark) .text-slate-700:not(footer *):not([class*="bg-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
+html:not(.dark) .text-slate-700:not(footer *):not([class*="bg-slate-900"] *):not([class*="from-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
   color: #020617;
 }
-html:not(.dark) .text-slate-800:not(footer *):not([class*="bg-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *),
-html:not(.dark) .text-slate-900:not(footer *):not([class*="bg-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
+html:not(.dark) .text-slate-800:not(footer *):not([class*="bg-slate-900"] *):not([class*="from-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *),
+html:not(.dark) .text-slate-900:not(footer *):not([class*="bg-slate-900"] *):not([class*="from-slate-900"] *):not(.bg-emerald-950 *):not(.bg-emerald-900 *):not(.bg-emerald-800 *):not([class*="from-emerald-8"] *):not([class*="from-emerald-9"] *) {
   color: #020617;
 }
 
@@ -435,6 +435,56 @@ html.theme-anim .glass-surface {
 @keyframes beaconPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.4; transform: scale(1.15); }
+}
+
+/* ───────── Unified Permission Panel Theme (Member Panel & Admin Panel) ───────── */
+.portal-permission-theme {
+  --g-card: rgba(250, 246, 255, 0.88);
+  --g-well: rgba(243, 236, 252, 0.78);
+  --g-field: rgba(255, 255, 255, 0.92);
+  --g-line: rgba(168, 85, 247, 0.22);
+  --g-line-soft: rgba(168, 85, 247, 0.14);
+  --g-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 -1px 0 rgba(88, 28, 135, 0.08) inset,
+    0 18px 42px -18px rgba(46, 16, 101, 0.22),
+    0 2px 8px rgba(15, 23, 42, 0.06);
+  --g-ring: 0 0 0 3px rgba(201, 136, 214, 0.5);
+}
+.dark .portal-permission-theme {
+  --g-card: rgba(18, 16, 36, 0.82);
+  --g-well: rgba(28, 22, 52, 0.72);
+  --g-field: rgba(15, 23, 42, 0.85);
+  --g-line: rgba(192, 132, 252, 0.22);
+  --g-line-soft: rgba(192, 132, 252, 0.14);
+  --g-shadow:
+    0 1px 0 rgba(216, 180, 254, 0.1) inset,
+    0 22px 48px -20px rgba(0, 0, 0, 0.72),
+    0 2px 10px rgba(0, 0, 0, 0.35);
+  --g-ring: 0 0 0 3px rgba(201, 136, 214, 0.45);
+}
+.dark .portal-permission-theme aside.sidebar-solid-dark {
+  background: linear-gradient(165deg, rgba(15, 23, 42, 0.96) 0%, rgba(42, 16, 66, 0.95) 55%, rgba(6, 44, 36, 0.95) 100%) !important;
+  border-color: rgba(192, 132, 252, 0.28) !important;
+}
+.portal-permission-theme aside.sidebar-solid-dark {
+  background: linear-gradient(165deg, rgba(250, 245, 255, 0.94) 0%, rgba(243, 232, 255, 0.9) 60%, rgba(236, 253, 245, 0.9) 100%) !important;
+  border-color: rgba(168, 85, 247, 0.26) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .portal-permission-theme .glass-card:hover {
+    border-color: rgba(201, 136, 214, 0.52);
+    box-shadow: var(--g-shadow), 0 22px 42px -18px rgba(147, 51, 234, 0.24);
+  }
+}
+.portal-permission-theme [class~="bg-emerald-600"],
+.portal-permission-theme [class~="bg-emerald-700"] {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 55%), linear-gradient(135deg, #6b21a8, #065f46);
+  box-shadow: 0 1px 0 rgba(233, 213, 255, 0.35) inset, 0 10px 22px -10px rgba(88, 28, 135, 0.58);
+}
+.portal-permission-theme :is(input, select, textarea):focus {
+  border-color: #c988d6 !important;
+  box-shadow: var(--g-ring);
 }
 
 /* ───────── Cashier Memo / Receipt Printing (Strict 1-Page A4 White PDF Guarantee) ───────── */

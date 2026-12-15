@@ -51,6 +51,13 @@ service cloud.firestore {
     function isVerifiedMember() {
       return isAdmin() || hasRoleGrant();
     }
+    function isMemberSelf(memberId) {
+      return isVerifiedMember() && (
+        ('ownerUid' in existing() && existing().ownerUid is string && existing().ownerUid == request.auth.uid) ||
+        ('ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()) ||
+        (hasRoleGrant() && roleGrantData().memberId == memberId)
+      );
+    }
     function defaultHasPermission(permKey) {
       return (permKey == 'funds' && memberRole() in ['Cashier', 'Assistant Cashier']) ||
         (permKey == 'residents' && memberRole() == 'Data Collector') ||
@@ -422,14 +429,15 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(memberId) && isValidMemberPublic(incoming());
       allow update: if isValidId(memberId) && isValidMemberPublic(incoming()) && incoming().id == existing().id && (
         isAdmin() ||
-        (isVerifiedMember() && 'ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower() &&
+        (isMemberSelf(memberId) &&
           incoming().role == existing().role &&
           incoming().status == existing().status &&
           incoming().memberNo == existing().memberNo &&
           (
             (incoming().diff(existing()).affectedKeys().hasOnly(['ownerUid']) && incoming().ownerUid == request.auth.uid) ||
-            (incoming().diff(existing()).affectedKeys().hasOnly(['village', 'bloodGroup', 'bio', 'avatar', 'ownerUid']) &&
-              (!('ownerUid' in incoming().diff(existing()).affectedKeys()) || incoming().ownerUid == request.auth.uid))
+            (incoming().diff(existing()).affectedKeys().hasOnly(['village', 'bloodGroup', 'bio', 'avatar', 'ownerUid', 'ownerEmail']) &&
+              (!('ownerUid' in incoming().diff(existing()).affectedKeys()) || incoming().ownerUid == request.auth.uid) &&
+              (!('ownerEmail' in incoming().diff(existing()).affectedKeys()) || incoming().ownerEmail.lower() == request.auth.token.email.lower()))
           ))
       );
       allow delete: if isAdmin() && isValidId(memberId);
@@ -438,14 +446,19 @@ service cloud.firestore {
         allow get: if isValidId(memberId) && isValidId(docId) && (
           isAdmin() || isPresident() || (isVerifiedMember() && (
             ('ownerUid' in existing() && existing().ownerUid == request.auth.uid) ||
-            ('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower())
+            ('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower()) ||
+            (hasRoleGrant() && roleGrantData().memberId == memberId)
           ))
         );
         allow list: if isBootstrapAdmin() || (isVerifiedMember() && 'ownerEmail' in resource.data && resource.data.ownerEmail is string && resource.data.ownerEmail.lower() == request.auth.token.email.lower());
         allow create: if isValidId(memberId) && isValidId(docId) && isAdmin() && isValidMemberPrivate(incoming());
         allow update: if isValidId(memberId) && isValidId(docId) && isValidMemberPrivate(incoming()) && (
           isAdmin() ||
-          (isVerifiedMember() && 'ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower() &&
+          (isVerifiedMember() && (
+              ('ownerUid' in existing() && existing().ownerUid == request.auth.uid) ||
+              ('ownerEmail' in existing() && existing().ownerEmail.lower() == request.auth.token.email.lower()) ||
+              (hasRoleGrant() && roleGrantData().memberId == memberId)
+            ) &&
             incoming().email == existing().email &&
             (!('ownerEmail' in existing()) || incoming().ownerEmail == existing().ownerEmail) &&
             (

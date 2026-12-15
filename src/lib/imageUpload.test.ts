@@ -17,6 +17,7 @@ test('isAcceptedImageFile handles standard MIME types and empty mobile MIME type
   assert.equal(isAcceptedImageFile({ type: 'image/jpeg', name: 'photo.jpg' }), true);
   assert.equal(isAcceptedImageFile({ type: 'image/webp', name: 'pic' }), true);
   assert.equal(isAcceptedImageFile({ type: '', name: 'IMG_2026.JPG' }), true);
+  assert.equal(isAcceptedImageFile({ type: '', name: '1000045231' }), true);
   assert.equal(isAcceptedImageFile({ type: 'application/octet-stream', name: 'avatar.png' }), true);
   assert.equal(isAcceptedImageFile({ type: 'application/pdf', name: 'doc.pdf' }), false);
   assert.equal(isAcceptedImageFile({ type: '', name: 'backup.json' }), false);

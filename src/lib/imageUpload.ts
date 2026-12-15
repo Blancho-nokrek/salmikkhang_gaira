@@ -33,7 +33,11 @@ export function isAcceptedImageFile(file: { type?: string; name?: string }): boo
   const mime = (file.type || '').toLowerCase();
   if (mime.startsWith('image/')) return true;
   if (!mime || mime === 'application/octet-stream') {
-    return IMAGE_EXTENSION_RE.test(file.name || '');
+    const name = (file.name || '').trim();
+    if (IMAGE_EXTENSION_RE.test(name)) return true;
+    // Some mobile gallery pickers (Android content URIs) omit both MIME and extension
+    if (name && !name.includes('.')) return true;
+    return !name;
   }
   return false;
 }

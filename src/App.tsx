@@ -4,7 +4,6 @@ import { Header } from './components/Header';
 import { PublicWebsite } from './components/PublicWebsite';
 import { Modals } from './components/Modals';
 import { PWAInstallModal, OfflineIndicator } from './components/PWAInstallBanner';
-import { ScrollRuler } from './components/ScrollRuler';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { CheckCircle, Info, AlertTriangle } from 'lucide-react';
 
@@ -172,8 +171,6 @@ const MainApp: React.FC = () => {
             </Suspense>
           )}
         </main>
-
-        {currentView === 'website' && <ScrollRuler />}
 
         {/* Global Interactive Modals */}
         <Modals

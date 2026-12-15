@@ -2702,14 +2702,15 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const updateMember = (id: string, updated: Partial<Member>) => {
     const existingMember =
       members.find(m => m.id === id) ||
-      (currentMember?.id === id && id.startsWith('auth-') && isAdminLoggedIn ? currentMember : undefined);
+      (currentMember?.id === id ? currentMember : undefined);
     if (!existingMember) return;
     const isNewAuthRecord = !members.some(m => m.id === id) && id.startsWith('auth-');
 
     const userEmail = auth.currentUser?.email?.toLowerCase();
     const userUid = auth.currentUser?.uid;
     const isSelf = Boolean(
-      (userUid && existingMember.ownerUid === userUid) ||
+      (!previewMemberId && currentMember?.id === id && isMemberSessionUnlocked) ||
+        (userUid && existingMember.ownerUid === userUid) ||
         (userEmail &&
           (existingMember.ownerEmail?.toLowerCase() === userEmail ||
             existingMember.email?.toLowerCase() === userEmail))
@@ -2811,6 +2812,12 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const uid = auth.currentUser.uid;
       const phoneChanged =
         safeUpdate.phone !== undefined && safeUpdate.phone !== (existingMember.phone || '');
+      const isAvatarOnly =
+        safeUpdate.avatar !== undefined &&
+        safeUpdate.phone === undefined &&
+        safeUpdate.village === undefined &&
+        safeUpdate.bloodGroup === undefined &&
+        safeUpdate.bio === undefined;
       void (async () => {
         let publicSaved = false;
         try {
@@ -2821,6 +2828,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               ...(safeUpdate.bloodGroup !== undefined ? { bloodGroup: clampStr(safeUpdate.bloodGroup, 10) } : {}),
               ...(safeUpdate.bio !== undefined ? { bio: clampStr(safeUpdate.bio, 1000) } : {}),
               ...(safeUpdate.avatar !== undefined ? { avatar: clampStr(safeUpdate.avatar, 450000) } : {}),
+              ...(!existingMember.ownerEmail && userEmail ? { ownerEmail: clampStr(userEmail, 160) } : {}),
               ownerUid: uid,
             })
           );
@@ -2835,13 +2843,24 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               })
             );
           }
-          showToast(t('Member details updated', 'সদস্যের তথ্য সফলভাবে হালনাগাদ করা হয়েছে'), 'success');
+          showToast(
+            isAvatarOnly
+              ? t('Profile photo updated!', 'প্রোফাইল ছবি সফলভাবে আপডেট হয়েছে!')
+              : t('Member details updated', 'সদস্যের তথ্য সফলভাবে হালনাগাদ করা হয়েছে'),
+            'success'
+          );
         } catch (err) {
           if (!publicSaved) {
             setMembers(prevMembers);
             setCurrentMember(prevCurrentMember);
             logFirestoreFailure(err, OperationType.UPDATE, `members/${mId}`);
-            notifyCloudSyncFailure();
+            showToast(
+              t(
+                'Could not upload profile update. Please check your connection and try again.',
+                'প্রোফাইল আপডেট সংরক্ষণ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+              ),
+              'warning'
+            );
           } else {
             // Public profile fields (including avatar) succeeded; revert only unsaved phone locally
             const withoutPhone = { ...merged, phone: existingMember.phone || '' };

@@ -58,17 +58,17 @@ export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ is
     <div className="space-y-6">
 
       {/* Hero Header */}
-      <div className="p-6 bg-gradient-to-r from-emerald-900 via-slate-900 to-teal-950 text-white rounded-3xl border border-emerald-800/50 shadow-sm relative overflow-hidden">
+      <div className="p-6 bg-gradient-to-br from-slate-900 via-purple-950/90 to-emerald-950 text-white rounded-3xl border border-purple-500/30 shadow-xl relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-800/80 rounded-full text-emerald-200 text-xs font-semibold">
-              <Award className="w-4 h-4 text-amber-300" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-500/20 border border-purple-300/30 rounded-full text-purple-200 text-xs font-semibold">
+              <Award className="w-4 h-4 text-[#d79ae4]" />
               <span>{t('Organizational Hierarchy & Duty Allocation', 'সাংগঠনিক পদবি কাঠামো ও দায়িত্ব বণ্টন')}</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
               {t('Youth Council Structure & Role Responsibilities', 'যুব সংগঠন পরিচালনা পরিষদ ও কাজের পরিধি')}
             </h2>
-            <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
               {t(
                 'Complete portfolio breakdown for all community office bearers. Admin possesses universal control, while Cashier/Assistant Cashier hold funds authority, Data Collector manages citizen records, and each secretary manages their respective wing.',
                 'সংগঠনের সকল পদের দায়িত্ব ও ক্ষমতার সুস্পষ্ট বণ্টন। অ্যাডমিন সকল ক্ষমতা রাখেন, ক্যাশিয়ার/সহকারী ক্যাশিয়ার ফান্ড হিসাব পরিচালনা করেন, তথ্য সংগ্রাহক নাগরিক তথ্য ভাণ্ডার পরিচালনা করেন এবং অন্যান্য সম্পাদক স্ব-স্ব উইং পরিচালনা করেন।'
@@ -76,14 +76,14 @@ export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ is
             </p>
           </div>
 
-          <div className="p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 text-xs shrink-0 space-y-1">
-            <div className="text-[10px] text-emerald-200 font-bold uppercase tracking-wider">
+          <div className="p-3 bg-white/10 backdrop-blur-md rounded-2xl border border-white/15 text-xs shrink-0 space-y-1">
+            <div className="text-[10px] text-purple-200 font-bold uppercase tracking-wider">
               {t('Total Portfolios Defined', 'নির্ধারিত সাংগঠনিক পদবি')}
             </div>
             <div className="text-2xl font-black text-white">
               {ORGANIZATION_ROLES.length} {t('Roles', 'টি পদবি')}
             </div>
-            <div className="text-[11px] text-emerald-300">
+            <div className="text-[11px] text-[#d79ae4]">
               {members.length} {t('active members assigned', 'জন সদস্য দায়িত্বপ্রাপ্ত')}
             </div>
           </div>
@@ -102,11 +102,11 @@ export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ is
               value={searchRole}
               onChange={e => setSearchRole(e.target.value)}
               placeholder={t('Search roles (e.g. Cashier, Data Collector)...', 'পদবি খুঁজুন (যেমন: কোষাধ্যক্ষ, তথ্য সংগ্রাহক)...')}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-white/30 dark:border-white/10 bg-white/60 dark:bg-slate-900/60 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 backdrop-blur-md"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-purple-300/40 dark:border-purple-500/30 bg-white/80 dark:bg-slate-900/80 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400 backdrop-blur-md"
             />
           </div>
 
-          <div className="glass-card rounded-3xl border border-white/40 dark:border-white/10 divide-y divide-white/20 dark:divide-white/10 overflow-hidden shadow-xl backdrop-blur-2xl max-h-[340px] lg:max-h-[600px] overflow-y-auto">
+          <div className="glass-card rounded-3xl border border-purple-400/25 dark:border-purple-500/25 divide-y divide-purple-200/30 dark:divide-purple-500/15 overflow-hidden shadow-xl backdrop-blur-2xl max-h-[340px] lg:max-h-[600px] overflow-y-auto">
             {filteredRoles.map(roleItem => {
               const holders = getHolders(roleItem.role);
               const isSelected = selectedRole.role === roleItem.role;
@@ -116,8 +116,8 @@ export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ is
                   onClick={() => setSelectedRole(roleItem)}
                   className={`w-full p-3.5 text-left transition-all flex items-center justify-between gap-2 group ${
                     isSelected
-                      ? 'bg-emerald-500/15 border-l-4 border-l-emerald-500'
-                      : 'hover:bg-white/40 dark:hover:bg-white/5'
+                      ? 'bg-purple-500/15 border-l-4 border-l-[#c988d6]'
+                      : 'hover:bg-purple-500/10 dark:hover:bg-purple-500/10'
                   }`}
                 >
                   <div className="space-y-0.5 min-w-0">

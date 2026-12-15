@@ -228,17 +228,17 @@ export const TreasuryFundsManager: React.FC<TreasuryFundsManagerProps> = ({ isAd
     <div className="space-y-6">
 
       {/* Top Banner & Security Indicator */}
-      <div className="p-5 sm:p-6 bg-gradient-to-r from-emerald-950 via-slate-900 to-teal-950 text-white rounded-3xl shadow-sm border border-emerald-800/50 relative overflow-hidden">
+      <div className="p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-purple-950/90 to-emerald-950 text-white rounded-3xl shadow-xl border border-purple-500/30 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-800/80 rounded-full text-emerald-200 text-xs font-semibold">
-              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-500/20 border border-purple-300/30 rounded-full text-purple-200 text-xs font-semibold">
+              <ShieldCheck className="w-4 h-4 text-[#d79ae4]" />
               <span>{t('Strict Role Control: Cashier, Assistant Cashier & Admin Only', 'কঠোর আর্থিক নিয়ন্ত্রণ: ক্যাশিয়ার, সহকারী ক্যাশিয়ার ও অ্যাডমিনের নিয়ন্ত্রণাধীন')}</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
               {t('Community Treasury, Funds & Cash Book', 'কমিউনিটি তহবিল ও ক্যাশ বুক রেজিস্টার')}
             </h2>
-            <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
               {t(
                 'Complete financial calculations, membership subscriptions, donor funds, expense vouchers, and live audited net balances for Salmikkhang youth community.',
                 'মাসিক চাঁদা, অনুদান, বিভিন্ন সামাজিক উদ্যোগের খরচ ভাউচার এন্ট্রি ও স্বয়ংক্রিয় নেট ব্যালেন্স হিসাব।'
