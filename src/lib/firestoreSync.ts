@@ -16,6 +16,12 @@ import {
 } from './firebase';
 import { encodeMemberStatusForFirestore } from './memberStatus';
 import {
+  sanitizeCustomPermissionsMap,
+  sanitizeDynamicPermissionsConfig,
+  type CustomPermissionsMap,
+  type DynamicPermissionsConfig,
+} from './permissions';
+import {
   fetchPreviousDbPublicSnapshot,
   type BackupImportBundle,
   type PreviousDbPublicSnapshot,
@@ -101,6 +107,16 @@ export function toSettingsMainPayload(s: CommunitySettings) {
     about: clampStr(s.about, 2000),
     aboutBn: clampStr(s.aboutBn, 2000),
     updatedAt: new Date().toISOString(),
+  });
+}
+
+export function toPermissionsPayload(config: DynamicPermissionsConfig, updatedBy?: string) {
+  const sanitized = sanitizeDynamicPermissionsConfig(config);
+  return cleanObj({
+    roleOverrides: sanitized.roleOverrides,
+    memberOverrides: sanitized.memberOverrides,
+    updatedAt: new Date().toISOString(),
+    ...(updatedBy ? { updatedBy: clampStr(updatedBy, 160) } : {}),
   });
 }
 
@@ -803,21 +819,25 @@ export async function purgeLegacyDemoFirestoreData(): Promise<{ deleted: boolean
   }
 }
 
-export async function syncMemberRoleGrant(member: Member) {
+export async function syncMemberRoleGrant(
+  member: Member,
+  customPermissions?: CustomPermissionsMap
+) {
   const emailKey = (member.ownerEmail || member.email || '').trim().toLowerCase();
   if (!emailKey) return;
-  await fsSet(
-    `roleGrants/${emailKey}`,
-    {
-      email: emailKey,
-      role: clampStr(member.role, 80, 'Member'),
-      memberId: sanitizeId(member.id),
-      memberName: clampStr(member.name, 120),
-      status: member.status === 'Inactive' ? 'Inactive' : 'Active',
-      updatedAt: new Date().toISOString(),
-    },
-    OperationType.WRITE
-  );
+  const cleanedPerms = customPermissions ? sanitizeCustomPermissionsMap(customPermissions) : undefined;
+  const payload: Record<string, any> = {
+    email: emailKey,
+    role: clampStr(member.role, 80, 'Member'),
+    memberId: sanitizeId(member.id),
+    memberName: clampStr(member.name, 120),
+    status: member.status === 'Inactive' ? 'Inactive' : 'Active',
+    updatedAt: new Date().toISOString(),
+  };
+  if (cleanedPerms && Object.keys(cleanedPerms).length > 0) {
+    payload.customPermissions = cleanedPerms;
+  }
+  await fsSet(`roleGrants/${emailKey}`, payload, OperationType.WRITE);
 }
 
 export async function removeMemberRoleGrant(email?: string) {

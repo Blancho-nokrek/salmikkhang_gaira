@@ -46,6 +46,7 @@ import {
   clampStr,
   sanitizeId,
   toSettingsMainPayload,
+  toPermissionsPayload,
   toMemberPublicPayload,
   toMemberPrivatePayload,
   toResidentPublicPayload,
@@ -69,6 +70,19 @@ import {
   syncMemberRoleGrant,
   removeMemberRoleGrant,
 } from '../lib/firestoreSync';
+import {
+  EMPTY_PERMISSIONS_CONFIG,
+  applyMemberPermissionToggle,
+  applyRolePermissionToggle,
+  clearMemberOverrides,
+  clearRoleOverrides,
+  resolveEffectivePermission,
+  sanitizeCustomPermissionsMap,
+  sanitizeDynamicPermissionsConfig,
+  type CustomPermissionsMap,
+  type DynamicPermissionsConfig,
+  type PermissionKey,
+} from '../lib/permissions';
 import {
   fetchPreviousDbPublicSnapshot,
   parseBackupImportBundle,
@@ -119,13 +133,7 @@ import {
   MemberNotification,
 } from '../types';
 import {
-  canManageFunds as checkCanManageFunds,
-  canCollectData as checkCanCollectData,
-  canManageNotices as checkCanManageNotices,
-  canManageEvents as checkCanManageEvents,
-  canManageProjects as checkCanManageProjects,
   canManageMembers as checkCanManageMembers,
-  canManageGallery as checkCanManageGallery,
 } from '../data/organizationRoles';
 
 export interface ToastInfo {
@@ -201,7 +209,8 @@ interface CommunityContextType {
     bio?: string;
   }) => void;
 
-  // Role Permissions
+  // Role & Dynamic Permissions
+  permissionsConfig: DynamicPermissionsConfig;
   canManageFundsPermission: () => boolean;
   canCollectDataPermission: () => boolean;
   canManageNoticesPermission: () => boolean;
@@ -210,6 +219,11 @@ interface CommunityContextType {
   canManageMembersPermission: () => boolean;
   canManageGalleryPermission: () => boolean;
   assignMemberRole: (memberId: string, newRole: Role) => void;
+  toggleRolePermission: (role: Role, permission: PermissionKey, enabled: boolean) => Promise<boolean>;
+  toggleMemberPermission: (memberId: string, permission: PermissionKey, enabled: boolean) => Promise<boolean>;
+  resetRolePermissions: (role: Role) => Promise<boolean>;
+  resetMemberPermissions: (memberId: string) => Promise<boolean>;
+  resetAllPermissions: () => Promise<boolean>;
 
   // Data Collections
   members: Member[];
@@ -382,6 +396,10 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [isAdminSessionUnlocked, setIsAdminSessionUnlocked] = useState<boolean>(false);
   const [grantedRole, setGrantedRole] = useState<Role | null>(null);
   const [grantedMemberId, setGrantedMemberId] = useState<string | null>(null);
+  const [grantedCustomPermissions, setGrantedCustomPermissions] = useState<CustomPermissionsMap>({});
+  const [permissionsConfig, setPermissionsConfig] = useState<DynamicPermissionsConfig>(
+    EMPTY_PERMISSIONS_CONFIG
+  );
   const firestoreSeededRef = useRef<boolean>(false);
   const quotaOrOfflineNotifiedRef = useRef<boolean>(false);
   const googleSignInPromiseRef = useRef<Promise<boolean> | null>(null);
@@ -484,9 +502,17 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const canAuditAllMembers = Boolean(
     isAuthorizedMember && (isAdminLoggedIn || grantedRole === 'President')
   );
+  const liveSelfHasResidentsAccess = resolveEffectivePermission({
+    role: grantedRole || undefined,
+    isAdmin: isAdminLoggedIn,
+    memberId: grantedMemberId,
+    directCustomPermissions: grantedCustomPermissions,
+    config: permissionsConfig,
+    permission: 'residents',
+  });
   const isCollector = Boolean(
     isAuthorizedMember &&
-      (isAdminLoggedIn || grantedRole === 'President' || grantedRole === 'Data Collector')
+      (isAdminLoggedIn || grantedRole === 'President' || liveSelfHasResidentsAccess)
   );
   const canViewAdminInbox = Boolean(
     isAuthorizedMember && (isAdminLoggedIn || grantedRole === 'President')
@@ -866,6 +892,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setIsAdminSessionUnlocked(false);
         setGrantedRole(null);
         setGrantedMemberId(null);
+        setGrantedCustomPermissions({});
+        setPermissionsConfig(EMPTY_PERMISSIONS_CONFIG);
         setPreviewMemberId(null);
         setCurrentMember(null);
         setAuthLoading(false);
@@ -955,6 +983,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     let grantActive = true;
     let latestGrantRole: Role | null = isBootstrap ? 'Admin' : null;
     let latestMemberId: string | null = null;
+    let latestCustomPerms: CustomPermissionsMap = {};
     let grantResolved = false;
     let adminResolved = isBootstrap;
 
@@ -966,16 +995,19 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setIsAdminLoggedIn(true);
         setGrantedRole(latestGrantRole || 'Admin');
         setGrantedMemberId(latestMemberId);
+        setGrantedCustomPermissions(latestCustomPerms);
         return;
       }
       if (grantExists && grantActive && latestGrantRole) {
         setIsAdminLoggedIn(hasAdminDoc || latestGrantRole === 'Admin');
         setGrantedRole(latestGrantRole);
         setGrantedMemberId(latestMemberId);
+        setGrantedCustomPermissions(latestCustomPerms);
       } else {
         setIsAdminLoggedIn(hasAdminDoc);
         setGrantedRole(hasAdminDoc ? 'Admin' : null);
         setGrantedMemberId(null);
+        setGrantedCustomPermissions({});
         if (!hasAdminDoc) {
           setIsMemberSessionUnlocked(false);
           setIsAdminSessionUnlocked(false);
@@ -993,11 +1025,13 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           grantActive = ((data.status as string | undefined) || 'Active') !== 'Inactive';
           latestGrantRole = (data.role as Role) || 'Member';
           latestMemberId = data.memberId || null;
+          latestCustomPerms = sanitizeCustomPermissionsMap(data.customPermissions);
         } else {
           grantExists = false;
           grantActive = true;
           latestGrantRole = null;
           latestMemberId = null;
+          latestCustomPerms = {};
         }
         applyLiveRoleState();
       },
@@ -1027,6 +1061,33 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubAdmin();
     };
   }, [authInitialized, verifiedUid, verifiedEmail]);
+
+  // 1c. Live Dynamic Permissions Listener (settings/permissions for verified members & admins)
+  useEffect(() => {
+    if (!authInitialized || !isAuthorizedMember) {
+      setPermissionsConfig(EMPTY_PERMISSIONS_CONFIG);
+      return;
+    }
+
+    const unsubPerms = onSnapshot(
+      doc(db, 'settings', 'permissions'),
+      (snap) => {
+        if (snap.exists()) {
+          setPermissionsConfig(sanitizeDynamicPermissionsConfig(snap.data()));
+        } else {
+          setPermissionsConfig(EMPTY_PERMISSIONS_CONFIG);
+        }
+      },
+      (error) => {
+        if (isFirestoreConnectivityOrQuotaError(error) || isFirestoreInternalAssertionError(error)) {
+          return;
+        }
+        console.warn('Dynamic permissions listener warning:', error);
+      }
+    );
+
+    return () => unsubPerms();
+  }, [authInitialized, isAuthorizedMember]);
 
   // 2. Public Firestore Listeners (attached cleanly once Auth has initialized to avoid mid-handshake credential stream resets)
   useEffect(() => {
@@ -1739,6 +1800,8 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setIsAdminLoggedIn(false);
       setIsMemberSessionUnlocked(false);
       setIsAdminSessionUnlocked(false);
+      setGrantedCustomPermissions({});
+      setPermissionsConfig(EMPTY_PERMISSIONS_CONFIG);
       showToast(t('Signed out successfully', 'সফলভাবে লগআউট হয়েছে'), 'info');
     } catch (err) {
       console.error(err);
@@ -1958,33 +2021,219 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     showToast(t('Returned to your Admin profile', 'আপনার অ্যাডমিন প্রোফাইলে ফিরে আসা হয়েছে'), 'info');
   };
 
-  // Role Permissions
-  const canManageFundsPermission = (): boolean => {
-    return checkCanManageFunds(currentMember?.role, isAdminLoggedIn && !previewMemberId);
+  // Role & Dynamic Permissions (Admin > Member Override > Role Override > Role Default)
+  const checkDynamicPermission = (permission: PermissionKey): boolean => {
+    return resolveEffectivePermission({
+      role: currentMember?.role,
+      isAdmin: isAdminLoggedIn && !previewMemberId,
+      memberId: currentMember?.id || grantedMemberId,
+      directCustomPermissions: previewMemberId ? null : grantedCustomPermissions,
+      config: permissionsConfig,
+      permission,
+    });
   };
 
-  const canCollectDataPermission = (): boolean => {
-    return checkCanCollectData(currentMember?.role, isAdminLoggedIn);
-  };
-
-  const canManageNoticesPermission = (): boolean => {
-    return checkCanManageNotices(currentMember?.role, isAdminLoggedIn);
-  };
-
-  const canManageEventsPermission = (): boolean => {
-    return checkCanManageEvents(currentMember?.role, isAdminLoggedIn);
-  };
-
-  const canManageProjectsPermission = (): boolean => {
-    return checkCanManageProjects(currentMember?.role, isAdminLoggedIn);
-  };
+  const canManageFundsPermission = (): boolean => checkDynamicPermission('funds');
+  const canCollectDataPermission = (): boolean => checkDynamicPermission('residents');
+  const canManageNoticesPermission = (): boolean => checkDynamicPermission('notices');
+  const canManageEventsPermission = (): boolean => checkDynamicPermission('events');
+  const canManageProjectsPermission = (): boolean => checkDynamicPermission('projects');
+  const canManageGalleryPermission = (): boolean => checkDynamicPermission('gallery');
 
   const canManageMembersPermission = (): boolean => {
-    return checkCanManageMembers(currentMember?.role, isAdminLoggedIn);
+    return checkCanManageMembers(currentMember?.role, isAdminLoggedIn && !previewMemberId);
   };
 
-  const canManageGalleryPermission = (): boolean => {
-    return checkCanManageGallery(currentMember?.role, isAdminLoggedIn);
+  const toggleRolePermission = async (
+    role: Role,
+    permission: PermissionKey,
+    enabled: boolean
+  ): Promise<boolean> => {
+    if (!isAdminLoggedIn) {
+      showToast(
+        t('Only Admin can change permissions.', 'শুধুমাত্র অ্যাডমিন পারমিশন পরিবর্তন করতে পারবেন।'),
+        'warning'
+      );
+      return false;
+    }
+    if (role === 'Admin') return false;
+
+    const prevConfig = permissionsConfig;
+    const nextConfig = applyRolePermissionToggle(prevConfig, role, permission, enabled);
+    setPermissionsConfig(nextConfig);
+
+    try {
+      await fsSet(
+        'settings/permissions',
+        toPermissionsPayload(nextConfig, firebaseUser?.email || BOOTSTRAP_ADMIN_EMAIL),
+        OperationType.WRITE
+      );
+      showToast(
+        t(
+          `Updated ${role} permission (${enabled ? 'ON' : 'OFF'}).`,
+          `${role}-এর পারমিশন ${enabled ? 'চালু (ON)' : 'বন্ধ (OFF)'} করা হয়েছে।`
+        ),
+        'success'
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to save role permission override:', err);
+      setPermissionsConfig(prevConfig);
+      notifyCloudSyncFailure();
+      return false;
+    }
+  };
+
+  const toggleMemberPermission = async (
+    memberId: string,
+    permission: PermissionKey,
+    enabled: boolean
+  ): Promise<boolean> => {
+    if (!isAdminLoggedIn) {
+      showToast(
+        t('Only Admin can change member permissions.', 'শুধুমাত্র অ্যাডমিন সদস্যের পারমিশন পরিবর্তন করতে পারবেন।'),
+        'warning'
+      );
+      return false;
+    }
+
+    const target = members.find(m => m.id === memberId);
+    if (!target || target.role === 'Admin') return false;
+
+    const prevConfig = permissionsConfig;
+    const prevSelfCustom = grantedCustomPermissions;
+    const nextConfig = applyMemberPermissionToggle(
+      prevConfig,
+      target.id,
+      target.role,
+      permission,
+      enabled
+    );
+    const nextMemberPerms = nextConfig.memberOverrides[target.id] || {};
+    setPermissionsConfig(nextConfig);
+
+    const targetEmail = (target.ownerEmail || target.email || '').trim().toLowerCase();
+    if (targetEmail && firebaseUser?.email?.toLowerCase() === targetEmail) {
+      setGrantedCustomPermissions(nextMemberPerms);
+    }
+
+    try {
+      await fsSet(
+        'settings/permissions',
+        toPermissionsPayload(nextConfig, firebaseUser?.email || BOOTSTRAP_ADMIN_EMAIL),
+        OperationType.WRITE
+      );
+      await syncMemberRoleGrant(target, nextMemberPerms);
+      showToast(
+        t(
+          `${target.name}: permission ${enabled ? 'turned ON' : 'turned OFF'}.`,
+          `${target.name}-এর পারমিশন ${enabled ? 'চালু (ON)' : 'বন্ধ (OFF)'} করা হয়েছে।`
+        ),
+        'success'
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to save member permission override:', err);
+      setPermissionsConfig(prevConfig);
+      setGrantedCustomPermissions(prevSelfCustom);
+      notifyCloudSyncFailure();
+      return false;
+    }
+  };
+
+  const resetRolePermissions = async (role: Role): Promise<boolean> => {
+    if (!isAdminLoggedIn) return false;
+    const prevConfig = permissionsConfig;
+    const nextConfig = clearRoleOverrides(prevConfig, role);
+    setPermissionsConfig(nextConfig);
+    try {
+      await fsSet(
+        'settings/permissions',
+        toPermissionsPayload(nextConfig, firebaseUser?.email || BOOTSTRAP_ADMIN_EMAIL),
+        OperationType.WRITE
+      );
+      showToast(
+        t(`${role} reset to default permissions.`, `${role}-এর ডিফল্ট পারমিশন ফিরিয়ে আনা হয়েছে।`),
+        'info'
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to reset role permissions:', err);
+      setPermissionsConfig(prevConfig);
+      notifyCloudSyncFailure();
+      return false;
+    }
+  };
+
+  const resetMemberPermissions = async (memberId: string): Promise<boolean> => {
+    if (!isAdminLoggedIn) return false;
+    const target = members.find(m => m.id === memberId);
+    const prevConfig = permissionsConfig;
+    const prevSelfCustom = grantedCustomPermissions;
+    const nextConfig = clearMemberOverrides(prevConfig, memberId);
+    setPermissionsConfig(nextConfig);
+
+    const targetEmail = (target?.ownerEmail || target?.email || '').trim().toLowerCase();
+    if (targetEmail && firebaseUser?.email?.toLowerCase() === targetEmail) {
+      setGrantedCustomPermissions({});
+    }
+
+    try {
+      await fsSet(
+        'settings/permissions',
+        toPermissionsPayload(nextConfig, firebaseUser?.email || BOOTSTRAP_ADMIN_EMAIL),
+        OperationType.WRITE
+      );
+      if (target) {
+        await syncMemberRoleGrant(target, {});
+      }
+      showToast(
+        t(
+          `Custom permissions turned off for ${target?.name || 'member'}.`,
+          `${target?.name || 'সদস্যের'} সব বিশেষ পারমিশন বন্ধ করা হয়েছে।`
+        ),
+        'info'
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to reset member permissions:', err);
+      setPermissionsConfig(prevConfig);
+      setGrantedCustomPermissions(prevSelfCustom);
+      notifyCloudSyncFailure();
+      return false;
+    }
+  };
+
+  const resetAllPermissions = async (): Promise<boolean> => {
+    if (!isAdminLoggedIn) return false;
+    const prevConfig = permissionsConfig;
+    const affectedMemberIds = Object.keys(prevConfig.memberOverrides || {});
+    setPermissionsConfig(EMPTY_PERMISSIONS_CONFIG);
+    setGrantedCustomPermissions({});
+
+    try {
+      await fsSet(
+        'settings/permissions',
+        toPermissionsPayload(EMPTY_PERMISSIONS_CONFIG, firebaseUser?.email || BOOTSTRAP_ADMIN_EMAIL),
+        OperationType.WRITE
+      );
+      for (const mId of affectedMemberIds) {
+        const memberObj = members.find(m => m.id === mId);
+        if (memberObj) {
+          await syncMemberRoleGrant(memberObj, {});
+        }
+      }
+      showToast(
+        t('All custom permissions reset to default.', 'সব কাস্টম পারমিশন ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।'),
+        'info'
+      );
+      return true;
+    } catch (err) {
+      console.error('Failed to reset all permissions:', err);
+      setPermissionsConfig(prevConfig);
+      notifyCloudSyncFailure();
+      return false;
+    }
   };
 
   const assignMemberRole = (memberId: string, newRole: Role) => {
@@ -2026,7 +2275,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (emailLower) {
           await fsSet(`members/${mId}/private/contact`, toMemberPrivatePayload(updated), OperationType.WRITE);
         }
-        await syncMemberRoleGrant(updated);
+        await syncMemberRoleGrant(updated, permissionsConfig.memberOverrides[memberId]);
         if (updated.ownerUid && sanitizeId(updated.ownerUid) === updated.ownerUid && !isBootstrapAdminEmail(emailLower)) {
           if (newRole === 'Admin') {
             await fsSet(
@@ -2528,7 +2777,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           if (oldEmailLower && nextEmailLower && oldEmailLower !== nextEmailLower) {
             await removeMemberRoleGrant(oldEmailLower).catch(() => {});
           }
-          await syncMemberRoleGrant(merged);
+          await syncMemberRoleGrant(merged, permissionsConfig.memberOverrides[id]);
           if (merged.ownerUid && sanitizeId(merged.ownerUid) === merged.ownerUid && !isBootstrapAdminEmail(nextEmailLower)) {
             if (merged.role === 'Admin') {
               await fsSet(
@@ -3565,6 +3814,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         adminLogin,
         adminLogout,
         registerMemberByAdmin,
+        permissionsConfig,
         canManageFundsPermission,
         canCollectDataPermission,
         canManageNoticesPermission,
@@ -3573,6 +3823,11 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         canManageMembersPermission,
         canManageGalleryPermission,
         assignMemberRole,
+        toggleRolePermission,
+        toggleMemberPermission,
+        resetRolePermissions,
+        resetMemberPermissions,
+        resetAllPermissions,
         members,
         joinRequests,
         events: effectiveEvents,

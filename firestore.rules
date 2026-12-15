@@ -34,8 +34,11 @@ service cloud.firestore {
         (!('status' in get(/databases/$(database)/documents/roleGrants/$(request.auth.token.email.lower())).data) ||
          get(/databases/$(database)/documents/roleGrants/$(request.auth.token.email.lower())).data.status == 'Active');
     }
+    function roleGrantData() {
+      return get(/databases/$(database)/documents/roleGrants/$(request.auth.token.email.lower())).data;
+    }
     function memberRole() {
-      return get(/databases/$(database)/documents/roleGrants/$(request.auth.token.email.lower())).data.role;
+      return roleGrantData().role;
     }
     function isAdmin() {
       return isBootstrapAdmin() ||
@@ -48,23 +51,56 @@ service cloud.firestore {
     function isVerifiedMember() {
       return isAdmin() || hasRoleGrant();
     }
+    function defaultHasPermission(permKey) {
+      return (permKey == 'funds' && memberRole() in ['Cashier', 'Assistant Cashier']) ||
+        (permKey == 'residents' && memberRole() == 'Data Collector') ||
+        (permKey == 'notices' && memberRole() in ['Publicity Secretary', 'General Secretary', 'Joint Secretary']) ||
+        (permKey == 'events' && memberRole() in ['Vice President', 'General Secretary', 'Joint Secretary', 'Organizing Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary', 'Social Welfare Secretary']) ||
+        (permKey == 'projects' && memberRole() in ['Vice President', 'General Secretary', 'Organizing Secretary', 'Social Welfare Secretary', 'Education & Library Secretary', 'Youth Coordinator']) ||
+        (permKey == 'gallery' && memberRole() in ['General Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary']);
+    }
+    function hasRoleOverride(permKey) {
+      return exists(/databases/$(database)/documents/settings/permissions) &&
+        'roleOverrides' in get(/databases/$(database)/documents/settings/permissions).data &&
+        get(/databases/$(database)/documents/settings/permissions).data.roleOverrides is map &&
+        memberRole() in get(/databases/$(database)/documents/settings/permissions).data.roleOverrides &&
+        get(/databases/$(database)/documents/settings/permissions).data.roleOverrides[memberRole()] is map &&
+        permKey in get(/databases/$(database)/documents/settings/permissions).data.roleOverrides[memberRole()] &&
+        get(/databases/$(database)/documents/settings/permissions).data.roleOverrides[memberRole()][permKey] is bool;
+    }
+    function hasDynamicPermission(permKey) {
+      return isAdmin() || (
+        hasRoleGrant() && (
+          ('customPermissions' in roleGrantData() &&
+           roleGrantData().customPermissions is map &&
+           permKey in roleGrantData().customPermissions &&
+           roleGrantData().customPermissions[permKey] is bool)
+            ? roleGrantData().customPermissions[permKey]
+            : (
+              hasRoleOverride(permKey)
+                ? get(/databases/$(database)/documents/settings/permissions).data.roleOverrides[memberRole()][permKey]
+                : defaultHasPermission(permKey)
+            )
+        )
+      );
+    }
     function isCashier() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['Cashier', 'Assistant Cashier']);
+      return hasDynamicPermission('funds');
     }
     function isDataCollector() {
-      return isAdmin() || (hasRoleGrant() && memberRole() == 'Data Collector');
+      return hasDynamicPermission('residents');
     }
     function isNoticeManager() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['Publicity Secretary', 'General Secretary', 'Joint Secretary']);
+      return hasDynamicPermission('notices');
     }
     function isEventManager() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['Vice President', 'General Secretary', 'Joint Secretary', 'Organizing Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary', 'Social Welfare Secretary']);
+      return hasDynamicPermission('events');
     }
     function isProjectManager() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['Vice President', 'General Secretary', 'Organizing Secretary', 'Social Welfare Secretary', 'Education & Library Secretary', 'Youth Coordinator']);
+      return hasDynamicPermission('projects');
     }
     function isGalleryManager() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['General Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary']);
+      return hasDynamicPermission('gallery');
     }
 
     // ───────── Entity Validation Helpers ─────────
@@ -93,7 +129,26 @@ service cloud.firestore {
         data.keys().hasOnly(['dataUrl', 'updatedAt']) &&
         data.dataUrl is string && data.dataUrl.size() <= 600000 &&
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60))
+      ) || (
+        settingId == 'permissions' &&
+        data.keys().hasAll(['roleOverrides', 'memberOverrides']) &&
+        data.keys().hasOnly(['roleOverrides', 'memberOverrides', 'updatedAt', 'updatedBy']) &&
+        data.roleOverrides is map && data.roleOverrides.size() <= 30 &&
+        data.memberOverrides is map && data.memberOverrides.size() <= 500 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 160))
       );
+    }
+
+    function isValidCustomPermissions(perms) {
+      return perms is map &&
+        perms.keys().hasOnly(['funds', 'residents', 'notices', 'events', 'projects', 'gallery']) &&
+        (!('funds' in perms) || perms.funds is bool) &&
+        (!('residents' in perms) || perms.residents is bool) &&
+        (!('notices' in perms) || perms.notices is bool) &&
+        (!('events' in perms) || perms.events is bool) &&
+        (!('projects' in perms) || perms.projects is bool) &&
+        (!('gallery' in perms) || perms.gallery is bool);
     }
 
     function isValidAdminUser(data) {
@@ -106,12 +161,13 @@ service cloud.firestore {
 
     function isValidRoleGrant(data) {
       return data.keys().hasAll(['email', 'role', 'memberId']) &&
-        data.keys().hasOnly(['email', 'role', 'memberId', 'memberName', 'status', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'role', 'memberId', 'memberName', 'status', 'customPermissions', 'updatedAt']) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
         data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
         isValidId(data.memberId) &&
         (!('memberName' in data) || (data.memberName is string && data.memberName.size() <= 120)) &&
         (!('status' in data) || data.status in ['Active', 'Inactive']) &&
+        (!('customPermissions' in data) || isValidCustomPermissions(data.customPermissions)) &&
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
     }
 
@@ -337,7 +393,10 @@ service cloud.firestore {
 
     // ───────── Collection Match Rules ─────────
     match /settings/{settingId} {
-      allow get: if isValidId(settingId) && settingId in ['main', 'heroBackground', 'siteBackground'];
+      allow get: if isValidId(settingId) && (
+        settingId in ['main', 'heroBackground', 'siteBackground'] ||
+        (settingId == 'permissions' && isVerifiedMember())
+      );
       allow list: if isBootstrapAdmin();
       allow create, update: if isAdmin() && isValidId(settingId) && isValidSettings(incoming(), settingId);
       allow delete: if isAdmin() && isValidId(settingId);

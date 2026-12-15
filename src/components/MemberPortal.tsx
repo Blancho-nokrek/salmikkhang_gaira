@@ -16,6 +16,7 @@ import { safeLower } from '../lib/memberAccess';
 import { MemberStatus } from '../types';
 import { EVENT_CATEGORIES, getEventCategoryBn, isPresetEventCategory } from '../data/eventCategories';
 import { NEWS_CATEGORIES, getNewsCategoryBn, isPresetNewsCategory } from '../data/newsCategories';
+import { GALLERY_CATEGORIES, getGalleryCategoryBn } from '../data/galleryCategories';
 import logoImg from '../assets/images/logo.png';
 import {
   Shield,
@@ -43,6 +44,9 @@ import {
   Upload,
   AlertTriangle,
   Clock,
+  Layers,
+  Image as ImageIcon,
+  Trash2,
 } from 'lucide-react';
 
 export const MemberPortal: React.FC = () => {
@@ -57,6 +61,8 @@ export const MemberPortal: React.FC = () => {
     clearAllNotifications,
     discussions,
     funds,
+    projects,
+    gallery,
     villageResidents,
     settings,
     setCurrentView,
@@ -78,12 +84,21 @@ export const MemberPortal: React.FC = () => {
     isAdminLoggedIn,
     previewMemberId,
     resetPreviewMember,
+    canCollectDataPermission,
     canManageNoticesPermission,
     canManageEventsPermission,
+    canManageProjectsPermission,
+    canManageGalleryPermission,
     addNewsItem,
     updateNewsItem,
     addEvent,
     updateEvent,
+    addProject,
+    updateProject,
+    deleteProject,
+    addGalleryItem,
+    updateGalleryItem,
+    deleteGalleryItem,
     deviceAlertsEnabled,
     deviceNotificationPermission,
     enableDeviceAlerts,
@@ -92,7 +107,7 @@ export const MemberPortal: React.FC = () => {
   } = useCommunity();
 
   // Active tab inside member portal
-  const [activeTab, setActiveTab] = useState<'wall' | 'residents' | 'fund' | 'roles' | 'directory' | 'notices' | 'events'>('wall');
+  const [activeTab, setActiveTab] = useState<'wall' | 'residents' | 'fund' | 'roles' | 'directory' | 'notices' | 'events' | 'projects' | 'gallery'>('wall');
 
   // Notification center popup state
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -115,23 +130,31 @@ export const MemberPortal: React.FC = () => {
   const [editBio, setEditBio] = useState(currentMember?.bio || '');
   const [editAvatar, setEditAvatar] = useState(currentMember?.avatar || '');
 
-  // Notice & Event Upload / Edit Modal state (for Publicity Secretary & authorized officers)
+  // Notice, Event, Project & Gallery Upload / Edit Modal state (for authorized officers & delegated members)
   const [portalModalMode, setPortalModalMode] = useState<'create' | 'edit' | null>(null);
-  const [portalModalTarget, setPortalModalTarget] = useState<'news' | 'event' | null>(null);
+  const [portalModalTarget, setPortalModalTarget] = useState<'news' | 'event' | 'project' | 'gallery' | null>(null);
   const [portalEditingId, setPortalEditingId] = useState<string | null>(null);
   const [portalForm, setPortalForm] = useState<any>({});
 
   const unreadNotifsCount = notifications.filter(n => !n.read).length;
   const canAccessDataCollectorTab =
-    isAdminLoggedIn || currentMember?.role === 'President' || currentMember?.role === 'Data Collector';
+    (isAdminLoggedIn && !previewMemberId) ||
+    currentMember?.role === 'President' ||
+    canCollectDataPermission();
   const canManageNotices = canManageNoticesPermission();
   const canManageEvents = canManageEventsPermission();
+  const canManageProjects = canManageProjectsPermission();
+  const canManageGallery = canManageGalleryPermission();
 
   useEffect(() => {
     if (activeTab === 'residents' && !canAccessDataCollectorTab) {
       setActiveTab('wall');
+    } else if (activeTab === 'projects' && !canManageProjects) {
+      setActiveTab('wall');
+    } else if (activeTab === 'gallery' && !canManageGallery) {
+      setActiveTab('wall');
     }
-  }, [activeTab, canAccessDataCollectorTab]);
+  }, [activeTab, canAccessDataCollectorTab, canManageProjects, canManageGallery]);
 
   useEffect(() => {
     setEditPhone(currentMember?.phone || '');
@@ -407,9 +430,11 @@ export const MemberPortal: React.FC = () => {
     setIsEditingProfile(false);
   };
 
-  const openPortalCreate = (target: 'news' | 'event') => {
+  const openPortalCreate = (target: 'news' | 'event' | 'project' | 'gallery') => {
     if (target === 'news' && !canManageNotices) return;
     if (target === 'event' && !canManageEvents) return;
+    if (target === 'project' && !canManageProjects) return;
+    if (target === 'gallery' && !canManageGallery) return;
     setPortalModalTarget(target);
     setPortalModalMode('create');
     setPortalEditingId(null);
@@ -430,7 +455,7 @@ export const MemberPortal: React.FC = () => {
         visibility: 'public',
         pdfAttachment: undefined
       });
-    } else {
+    } else if (target === 'event') {
       setPortalForm({
         title: '',
         titleBn: '',
@@ -447,12 +472,39 @@ export const MemberPortal: React.FC = () => {
         status: 'Upcoming',
         visibility: 'public'
       });
+    } else if (target === 'project') {
+      setPortalForm({
+        title: '',
+        titleBn: '',
+        category: 'Environment',
+        categoryBn: 'পরিবেশ',
+        status: 'Ongoing',
+        statusBn: 'চলমান',
+        progress: 25,
+        description: '',
+        descriptionBn: '',
+        image: '',
+        volunteersNeeded: 10,
+        volunteersEnrolled: 0,
+      });
+    } else {
+      setPortalForm({
+        title: '',
+        titleBn: '',
+        category: 'Community',
+        categoryBn: getGalleryCategoryBn('Community'),
+        image: '',
+        date: new Date().toISOString().split('T')[0],
+        visibility: 'public',
+      });
     }
   };
 
-  const openPortalEdit = (target: 'news' | 'event', item: any) => {
+  const openPortalEdit = (target: 'news' | 'event' | 'project' | 'gallery', item: any) => {
     if (target === 'news' && !canManageNotices) return;
     if (target === 'event' && !canManageEvents) return;
+    if (target === 'project' && !canManageProjects) return;
+    if (target === 'gallery' && !canManageGallery) return;
     setPortalModalTarget(target);
     setPortalModalMode('edit');
     setPortalEditingId(item.id);
@@ -512,6 +564,24 @@ export const MemberPortal: React.FC = () => {
         addEvent(portalForm);
       } else if (portalEditingId) {
         updateEvent(portalEditingId, portalForm);
+      }
+    } else if (portalModalTarget === 'project') {
+      if (!canManageProjects) return;
+      if (portalModalMode === 'create') {
+        addProject(portalForm);
+      } else if (portalEditingId) {
+        updateProject(portalEditingId, portalForm);
+      }
+    } else if (portalModalTarget === 'gallery') {
+      if (!canManageGallery) return;
+      if (!portalForm.image) {
+        showToast(t('Please upload a photo first.', 'অনুগ্রহ করে আগে একটি ছবি আপলোড করুন।'), 'warning');
+        return;
+      }
+      if (portalModalMode === 'create') {
+        addGalleryItem(portalForm);
+      } else if (portalEditingId) {
+        updateGalleryItem(portalEditingId, portalForm);
       }
     }
     setPortalModalMode(null);
@@ -922,6 +992,12 @@ export const MemberPortal: React.FC = () => {
               { id: 'directory', labelEn: 'Member Directory & Blood Donors', labelBn: 'সদস্য তালিকা ও রক্তদাতা', icon: Users, count: members.length },
               { id: 'notices', labelEn: 'Notice Board & PDF Circulars', labelBn: 'অফিসিয়াল নোটিশ ও PDF', icon: FileText, count: news.length },
               { id: 'events', labelEn: 'Events & RSVP', labelBn: 'ইভেন্ট ও ক্যালেন্ডার', icon: Calendar, count: events.length },
+              ...(canManageProjects
+                ? [{ id: 'projects', labelEn: 'Village Projects Manager', labelBn: 'প্রকল্প ও উন্নয়ন কাজ', icon: Layers, count: projects.length }]
+                : []),
+              ...(canManageGallery
+                ? [{ id: 'gallery', labelEn: 'Photo Gallery Manager', labelBn: 'ফটো গ্যালারি ব্যবস্থাপনা', icon: ImageIcon, count: gallery.length }]
+                : []),
             ].map(tab => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -1462,14 +1538,144 @@ export const MemberPortal: React.FC = () => {
         </div>
       )}
 
-      {/* TAB: Village Public Records (Visible to Admin, President (read-only) & Data Collector) */}
+      {/* TAB: Village Public Records (Visible to Admin, President (read-only) & authorized collectors) */}
       {activeTab === 'residents' && canAccessDataCollectorTab && (
-        <VillageResidentsManager isAdmin={isAdminLoggedIn} />
+        <VillageResidentsManager isAdmin={isAdminLoggedIn && !previewMemberId} />
       )}
 
-      {/* TAB: Treasury & Cash Book (Add/Edit/Delete by Cashier, Assistant Cashier & Admin) */}
+      {/* TAB: Treasury & Cash Book (Add/Edit/Delete by authorized cashiers/delegated members & Admin) */}
       {activeTab === 'fund' && (
         <TreasuryFundsManager isAdmin={isAdminLoggedIn && !previewMemberId} />
+      )}
+
+      {/* TAB: Village Projects Manager (Visible when role or member has Projects permission) */}
+      {activeTab === 'projects' && canManageProjects && (
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800">
+            <div>
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
+                {t('Village Projects Workspace', 'প্রকল্প ও উন্নয়ন ব্যবস্থাপনা')}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {t('Create community initiatives and update live project progress.', 'কমিউনিটির প্রকল্প যুক্ত করুন এবং অগ্রগতি হালনাগাদ করুন।')}
+              </p>
+            </div>
+            <button
+              onClick={() => openPortalCreate('project')}
+              className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{t('Add Project', 'নতুন প্রকল্প যোগ করুন')}</span>
+            </button>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            {projects.length === 0 ? (
+              <div className="sm:col-span-2 glass-card p-8 rounded-3xl border border-white/40 dark:border-white/10 text-center text-xs text-slate-600 dark:text-slate-400">
+                {t('No projects recorded yet. Click "Add Project" to create the first one.', 'এখনো কোনো প্রকল্প যুক্ত করা হয়নি। শুরু করতে "নতুন প্রকল্প যোগ করুন"-এ ক্লিক করুন।')}
+              </div>
+            ) : projects.map(proj => (
+              <div key={proj.id} className="glass-card p-4 sm:p-5 rounded-3xl border border-white/40 dark:border-white/10 shadow-md space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                      {proj.status} · {proj.progress}%
+                    </span>
+                    <h3 className="font-bold text-base text-slate-950 dark:text-slate-100 mt-1.5">
+                      {t(proj.title, proj.titleBn)}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => openPortalEdit('project', proj)}
+                      className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-slate-800 dark:text-slate-200 rounded-lg"
+                      title={t('Edit Project', 'প্রকল্প সম্পাদনা')}
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => deleteProject(proj.id)}
+                      className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                      title={t('Delete Project', 'প্রকল্প মুছুন')}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-700 dark:text-slate-300 line-clamp-2">
+                  {t(proj.description, proj.descriptionBn)}
+                </p>
+                <div className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all"
+                    style={{ width: `${Math.max(0, Math.min(100, proj.progress || 0))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: Photo Gallery Manager (Visible when role or member has Gallery permission) */}
+      {activeTab === 'gallery' && canManageGallery && (
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800">
+            <div>
+              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
+                {t('Photo Gallery Workspace', 'ফটো গ্যালারি ব্যবস্থাপনা')}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {t('Upload event photos and manage public gallery albums.', 'অনুষ্ঠানের ছবি আপলোড করুন এবং গ্যালারি পরিচালনা করুন।')}
+              </p>
+            </div>
+            <button
+              onClick={() => openPortalCreate('gallery')}
+              className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{t('Upload Photo', 'ছবি আপলোড করুন')}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {gallery.length === 0 ? (
+              <div className="sm:col-span-2 lg:col-span-3 glass-card p-8 rounded-3xl border border-white/40 dark:border-white/10 text-center text-xs text-slate-600 dark:text-slate-400">
+                {t('No photos in the gallery yet. Click "Upload Photo" to add one.', 'গ্যালারিতে এখনো কোনো ছবি নেই। নতুন ছবি যুক্ত করতে "ছবি আপলোড করুন"-এ ক্লিক করুন।')}
+              </div>
+            ) : gallery.map(photo => (
+              <div key={photo.id} className="glass-card rounded-3xl border border-white/40 dark:border-white/10 overflow-hidden shadow-md">
+                <div className="aspect-[4/3] bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <img src={photo.image} alt={photo.title} className="w-full h-full object-cover" />
+                </div>
+                <div className="p-3.5 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-xs text-slate-950 dark:text-slate-100 truncate">
+                      {t(photo.title, photo.titleBn)}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                      {t(photo.category, photo.categoryBn)} · {photo.date}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => openPortalEdit('gallery', photo)}
+                      className="p-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-slate-800 dark:text-slate-200 rounded-lg"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => deleteGalleryItem(photo.id)}
+                      className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {/* TAB: Organization Structure & Role Portfolios */}
@@ -1480,14 +1686,20 @@ export const MemberPortal: React.FC = () => {
         </div>
       </div>
 
-      {/* Notice / Event Create & Edit Modal for Publicity Secretary & Authorized Officers */}
+      {/* Notice / Event / Project / Gallery Create & Edit Modal for Authorized Officers & Delegated Members */}
       {portalModalMode && portalModalTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-auto max-h-[92dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-extrabold text-base text-slate-950 dark:text-slate-100">
                 {portalModalMode === 'create' ? t('Upload / Create ', 'নতুন আপলোড: ') : t('Edit ', 'সম্পাদনা: ')}
-                {portalModalTarget === 'news' ? t('Official Notice', 'অফিসিয়াল নোটিশ') : t('Community Event', 'অনুষ্ঠান / ইভেন্ট')}
+                {portalModalTarget === 'news'
+                  ? t('Official Notice', 'অফিসিয়াল নোটিশ')
+                  : portalModalTarget === 'event'
+                  ? t('Community Event', 'অনুষ্ঠান / ইভেন্ট')
+                  : portalModalTarget === 'project'
+                  ? t('Village Project', 'গ্রামের প্রকল্প')
+                  : t('Gallery Photo', 'গ্যালারি ছবি')}
               </h3>
               <button
                 type="button"
@@ -1526,57 +1738,59 @@ export const MemberPortal: React.FC = () => {
                 />
               </div>
 
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
-                <label className="block font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  {t('Visibility & Audience *', 'দর্শক ও দৃশ্যমানতা *')}
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className={`p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 transition-all ${
-                    portalForm.visibility !== 'members_only'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-950 dark:text-emerald-300 font-bold ring-1 ring-emerald-500'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}>
-                    <input
-                      type="radio"
-                      name="portal_visibility"
-                      value="public"
-                      checked={portalForm.visibility !== 'members_only'}
-                      onChange={() => setPortalForm({ ...portalForm, visibility: 'public' })}
-                      className="accent-emerald-600"
-                    />
-                    <div>
-                      <div className="text-xs font-bold">{t('Public', 'সার্বজনীন')}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                        {t('Visible to all visitors', 'সবাই দেখতে পাবে')}
-                      </div>
-                    </div>
+              {(portalModalTarget === 'news' || portalModalTarget === 'event') && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                  <label className="block font-bold text-slate-800 dark:text-slate-200 text-xs">
+                    {t('Visibility & Audience *', 'দর্শক ও দৃশ্যমানতা *')}
                   </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className={`p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 transition-all ${
+                      portalForm.visibility !== 'members_only'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-950 dark:text-emerald-300 font-bold ring-1 ring-emerald-500'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="portal_visibility"
+                        value="public"
+                        checked={portalForm.visibility !== 'members_only'}
+                        onChange={() => setPortalForm({ ...portalForm, visibility: 'public' })}
+                        className="accent-emerald-600"
+                      />
+                      <div>
+                        <div className="text-xs font-bold">{t('Public', 'সার্বজনীন')}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                          {t('Visible to all visitors', 'সবাই দেখতে পাবে')}
+                        </div>
+                      </div>
+                    </label>
 
-                  <label className={`p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 transition-all ${
-                    portalForm.visibility === 'members_only'
-                      ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-500 text-amber-950 dark:text-amber-300 font-bold ring-1 ring-amber-500'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}>
-                    <input
-                      type="radio"
-                      name="portal_visibility"
-                      value="members_only"
-                      checked={portalForm.visibility === 'members_only'}
-                      onChange={() => setPortalForm({ ...portalForm, visibility: 'members_only' })}
-                      className="accent-amber-600"
-                    />
-                    <div>
-                      <div className="text-xs font-bold flex items-center gap-1">
-                        <span>🔒</span>
-                        <span>{t('Members Only', 'শুধুমাত্র সদস্য')}</span>
+                    <label className={`p-3 rounded-xl border cursor-pointer flex items-center gap-2.5 transition-all ${
+                      portalForm.visibility === 'members_only'
+                        ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-500 text-amber-950 dark:text-amber-300 font-bold ring-1 ring-amber-500'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="portal_visibility"
+                        value="members_only"
+                        checked={portalForm.visibility === 'members_only'}
+                        onChange={() => setPortalForm({ ...portalForm, visibility: 'members_only' })}
+                        className="accent-amber-600"
+                      />
+                      <div>
+                        <div className="text-xs font-bold flex items-center gap-1">
+                          <span>🔒</span>
+                          <span>{t('Members Only', 'শুধুমাত্র সদস্য')}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                          {t('Only members can view', 'শুধু সদস্যদের পোর্টালে যাবে')}
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-                        {t('Only members can view', 'শুধু সদস্যদের পোর্টালে যাবে')}
-                      </div>
-                    </div>
-                  </label>
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {portalModalTarget === 'news' ? (
                 <>
@@ -1704,7 +1918,7 @@ export const MemberPortal: React.FC = () => {
                     />
                   </div>
                 </>
-              ) : (
+              ) : portalModalTarget === 'event' ? (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
@@ -1806,6 +2020,123 @@ export const MemberPortal: React.FC = () => {
                     />
                   </div>
                 </>
+              ) : portalModalTarget === 'project' ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {t('Category', 'ক্যাটাগরি')}
+                      </label>
+                      <input
+                        type="text"
+                        value={portalForm.category || ''}
+                        onChange={e => setPortalForm({ ...portalForm, category: e.target.value })}
+                        placeholder="e.g. Environment, Education"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {t('Status', 'অবস্থা')}
+                      </label>
+                      <select
+                        value={portalForm.status || 'Ongoing'}
+                        onChange={e => setPortalForm({ ...portalForm, status: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                      >
+                        <option value="Ongoing">Ongoing (চলমান)</option>
+                        <option value="Planning">Planning (পরিকল্পনা)</option>
+                        <option value="Completed">Completed (সম্পন্ন)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {t('Progress (%)', 'অগ্রগতি (%)')}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={portalForm.progress ?? 0}
+                        onChange={e => setPortalForm({ ...portalForm, progress: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {t('Volunteers Needed', 'স্বেচ্ছাসেবক প্রয়োজন')}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={portalForm.volunteersNeeded ?? 0}
+                        onChange={e => setPortalForm({ ...portalForm, volunteersNeeded: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {t('Enrolled', 'যুক্ত হয়েছেন')}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={portalForm.volunteersEnrolled ?? 0}
+                        onChange={e => setPortalForm({ ...portalForm, volunteersEnrolled: Number(e.target.value) })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {t('Description', 'বিবরণ')}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={portalForm.description || ''}
+                      onChange={e => setPortalForm({ ...portalForm, description: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {t('Album Category', 'অ্যালবাম ক্যাটাগরি')}
+                    </label>
+                    <select
+                      value={portalForm.category || 'Community'}
+                      onChange={e =>
+                        setPortalForm({
+                          ...portalForm,
+                          category: e.target.value,
+                          categoryBn: getGalleryCategoryBn(e.target.value),
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                    >
+                      {GALLERY_CATEGORIES.map(cat => (
+                        <option key={cat.value} value={cat.value}>
+                          {cat.labelEn} ({cat.labelBn})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {t('Date', 'তারিখ')}
+                    </label>
+                    <input
+                      type="date"
+                      value={portalForm.date || ''}
+                      onChange={e => setPortalForm({ ...portalForm, date: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
               )}
 
               {/* Image Upload */}

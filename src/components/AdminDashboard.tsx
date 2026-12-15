@@ -4,10 +4,12 @@ import { Member, MemberStatus, Project, Role, WebsiteFontStyle } from '../types'
 import { VillageResidentsManager } from './VillageResidentsManager';
 import { TreasuryFundsManager } from './TreasuryFundsManager';
 import { OrganizationStructure } from './OrganizationStructure';
+import { PermissionBoard } from './PermissionBoard';
 import { BackgroundSettings } from './BackgroundSettings';
 import { DiscussionForum } from './DiscussionForum';
 import { MemberStatusBadge } from './MemberStatusBadge';
 import { getMemberStatusMeta, MEMBER_STATUS_OPTIONS } from '../lib/memberStatus';
+import { summarizeOverrides } from '../lib/permissions';
 import { safeLower } from '../lib/memberAccess';
 import { compressImage, readPdfAsDataUrl, formatFileUploadError } from '../lib/imageUpload';
 import { GALLERY_CATEGORIES, getGalleryCategoryBn } from '../data/galleryCategories';
@@ -34,6 +36,7 @@ import {
   Download,
   ExternalLink,
   Shield,
+  ShieldCheck,
   Upload,
   LogOut,
   FileText,
@@ -60,6 +63,7 @@ export const AdminDashboard: React.FC = () => {
     discussions,
     funds,
     villageResidents,
+    permissionsConfig,
     setCurrentView,
     approveJoinRequest,
     rejectJoinRequest,
@@ -105,10 +109,13 @@ export const AdminDashboard: React.FC = () => {
 
   // Active admin section
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'overview' | 'members' | 'roles' | 'residents' | 'funds' | 'discussions' | 'news' | 'events' | 'projects' | 'gallery' | 'requests' | 'messages' | 'settings'
+    'overview' | 'members' | 'roles' | 'permissions' | 'residents' | 'funds' | 'discussions' | 'news' | 'events' | 'projects' | 'gallery' | 'requests' | 'messages' | 'settings'
   >('overview');
 
   const [searchTerm, setSearchTerm] = useState('');
+  const permissionSummary = summarizeOverrides(permissionsConfig);
+  const activePermissionOverrides =
+    permissionSummary.roleOverrideCount + permissionSummary.memberOverrideCount;
 
   // Modals for admin creation / editing
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
@@ -635,6 +642,13 @@ export const AdminDashboard: React.FC = () => {
             {[
               { id: 'overview', labelEn: 'Overview Dashboard', labelBn: 'এক নজরে তথ্য', icon: LayoutDashboard },
               { id: 'roles', labelEn: 'Organization Structure & Roles', labelBn: 'পদবি ও দায়িত্ব বণ্টন', icon: Award },
+              {
+                id: 'permissions',
+                labelEn: 'Permission Board',
+                labelBn: 'পারমিশন বোর্ড',
+                icon: ShieldCheck,
+                badge: activePermissionOverrides,
+              },
               { id: 'residents', labelEn: 'Village Public Records (Census)', labelBn: 'গ্রামবাসী ও নাগরিক তথ্য', icon: Home, count: villageResidents.length },
               { id: 'funds', labelEn: 'Treasury & Cash Book', labelBn: 'তহবিল ও ক্যাশ বুক', icon: DollarSign, count: funds.length },
               { id: 'members', labelEn: 'Member Registration & Registry', labelBn: 'সদস্য নিবন্ধন ও তালিকা', icon: Users, count: members.length },
@@ -895,6 +909,11 @@ export const AdminDashboard: React.FC = () => {
           {/* TAB: ORGANIZATIONAL STRUCTURE & ROLES */}
           {activeAdminTab === 'roles' && (
             <OrganizationStructure isAdmin={isAdminLoggedIn} />
+          )}
+
+          {/* TAB: ONE-CLICK PERMISSION BOARD */}
+          {activeAdminTab === 'permissions' && (
+            <PermissionBoard readOnly={isPresidentViewOnly} />
           )}
 
           {/* TAB: VILLAGE PUBLIC RECORDS & CENSUS */}

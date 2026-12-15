@@ -43,9 +43,21 @@
       },
       "required": ["uid", "email"]
     },
+    "DynamicPermissions": {
+      "title": "DynamicPermissions",
+      "description": "Admin-managed role and individual member permission toggle overrides stored at settings/permissions.",
+      "type": "object",
+      "properties": {
+        "roleOverrides": { "type": "object" },
+        "memberOverrides": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "updatedBy": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["roleOverrides", "memberOverrides"]
+    },
     "RoleGrant": {
       "title": "RoleGrant",
-      "description": "Admin-assigned community role mapped by verified member email.",
+      "description": "Admin-assigned community role and optional per-member custom permission overrides mapped by verified member email.",
       "type": "object",
       "properties": {
         "email": { "type": "string", "maxLength": 160 },
@@ -53,6 +65,7 @@
         "memberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
         "memberName": { "type": "string", "maxLength": 120 },
         "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "customPermissions": { "type": "object" },
         "updatedAt": { "type": "string", "maxLength": 60 }
       },
       "required": ["email", "role", "memberId"]
@@ -307,7 +320,7 @@
   "firestore": {
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/CommunitySettings" },
-      "description": "Community settings (main doc) and background image docs (heroBackground, siteBackground)."
+      "description": "Community settings (main doc), background image docs (heroBackground, siteBackground), and dynamic permission overrides (permissions)."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },

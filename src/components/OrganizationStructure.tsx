@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useCommunity } from '../context/CommunityContext';
 import { ORGANIZATION_ROLES } from '../data/organizationRoles';
+import { resolvePermissionDetail } from '../lib/permissions';
 import { MemberStatusBadge } from './MemberStatusBadge';
 import { Role, RoleDetail } from '../types';
 import {
@@ -10,6 +11,7 @@ import {
   FileText,
   Calendar,
   Layers,
+  Image as ImageIcon,
   Users,
   CheckCircle2,
   ChevronRight,
@@ -23,6 +25,7 @@ interface OrganizationStructureProps {
 export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ isAdmin = false }) => {
   const {
     members,
+    permissionsConfig,
     assignMemberRole,
     quickSwitchMember,
     currentMember,
@@ -175,63 +178,103 @@ export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ is
             {/* Key Authorized Permissions */}
             <div className="space-y-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-500 block">
-                {t('Operational System Permissions:', 'সফটওয়্যারে নির্ধারিত ক্ষমতা ও পারমিশন:')}
+                {t('Operational System Permissions (Live):', 'সফটওয়্যারে সক্রিয় ক্ষমতা ও পারমিশন (লাইভ):')}
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-                <div className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                  selectedRole.canManageFunds
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200 font-bold'
-                    : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
-                }`}>
-                  <Coins className="w-3.5 h-3.5" />
-                  <span>{t('Manage Funds & Money', 'ফান্ডের টাকা হিসাব ও এন্ট্রি')}</span>
-                </div>
+              {(() => {
+                const roleCanFunds = resolvePermissionDetail({ role: selectedRole.role, config: permissionsConfig, permission: 'funds' });
+                const roleCanResidents = resolvePermissionDetail({ role: selectedRole.role, config: permissionsConfig, permission: 'residents' });
+                const roleCanNotices = resolvePermissionDetail({ role: selectedRole.role, config: permissionsConfig, permission: 'notices' });
+                const roleCanEvents = resolvePermissionDetail({ role: selectedRole.role, config: permissionsConfig, permission: 'events' });
+                const roleCanProjects = resolvePermissionDetail({ role: selectedRole.role, config: permissionsConfig, permission: 'projects' });
+                const roleCanGallery = resolvePermissionDetail({ role: selectedRole.role, config: permissionsConfig, permission: 'gallery' });
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                    <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      roleCanFunds.allowed
+                        ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-200 font-bold'
+                        : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
+                    }`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Coins className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('Manage Funds & Money', 'ফান্ডের টাকা হিসাব ও এন্ট্রি')}</span>
+                      </span>
+                      {roleCanFunds.source === 'role_override' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold shrink-0">Custom</span>
+                      )}
+                    </div>
 
-                <div className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                  selectedRole.canCollectData
-                    ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-950 dark:text-blue-200 font-bold'
-                    : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
-                }`}>
-                  <Home className="w-3.5 h-3.5" />
-                  <span>{t('Collect Citizen Records', 'নাগরিক তথ্য সংগ্রহ ও এন্ট্রি')}</span>
-                </div>
+                    <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      roleCanResidents.allowed
+                        ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-950 dark:text-blue-200 font-bold'
+                        : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
+                    }`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Home className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('Collect Citizen Records', 'নাগরিক তথ্য সংগ্রহ ও এন্ট্রি')}</span>
+                      </span>
+                      {roleCanResidents.source === 'role_override' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold shrink-0">Custom</span>
+                      )}
+                    </div>
 
-                <div className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                  selectedRole.canManageNotices
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200 font-bold'
-                    : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
-                }`}>
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>{t('Issue Notices & Circulars', 'নোটিশ ও পরিপত্র জারি')}</span>
-                </div>
+                    <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      roleCanNotices.allowed
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200 font-bold'
+                        : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
+                    }`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('Issue Notices & Circulars', 'নোটিশ ও পরিপত্র জারি')}</span>
+                      </span>
+                      {roleCanNotices.source === 'role_override' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold shrink-0">Custom</span>
+                      )}
+                    </div>
 
-                <div className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                  selectedRole.canManageEvents
-                    ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 text-purple-950 dark:text-purple-200 font-bold'
-                    : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
-                }`}>
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>{t('Events & Tournaments', 'অনুষ্ঠান ও টুর্নামেন্ট')}</span>
-                </div>
+                    <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      roleCanEvents.allowed
+                        ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800 text-purple-950 dark:text-purple-200 font-bold'
+                        : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
+                    }`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Calendar className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('Events & Tournaments', 'অনুষ্ঠান ও টুর্নামেন্ট')}</span>
+                      </span>
+                      {roleCanEvents.source === 'role_override' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold shrink-0">Custom</span>
+                      )}
+                    </div>
 
-                <div className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                  selectedRole.canManageProjects
-                    ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-300 dark:border-teal-800 text-teal-950 dark:text-teal-200 font-bold'
-                    : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
-                }`}>
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>{t('Manage Projects & Aid', 'প্রকল্প ও ত্রাণ পরিচালনা')}</span>
-                </div>
+                    <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      roleCanProjects.allowed
+                        ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-300 dark:border-teal-800 text-teal-950 dark:text-teal-200 font-bold'
+                        : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
+                    }`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Layers className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('Manage Projects & Aid', 'প্রকল্প ও ত্রাণ পরিচালনা')}</span>
+                      </span>
+                      {roleCanProjects.source === 'role_override' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold shrink-0">Custom</span>
+                      )}
+                    </div>
 
-                <div className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                  selectedRole.canManageMembers
-                    ? 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-300 dark:border-cyan-800 text-cyan-950 dark:text-cyan-200 font-bold'
-                    : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
-                }`}>
-                  <Users className="w-3.5 h-3.5" />
-                  <span>{t('Member Registration', 'সদস্য তালিকা ও অনুমোদন')}</span>
-                </div>
-              </div>
+                    <div className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                      roleCanGallery.allowed
+                        ? 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-300 dark:border-cyan-800 text-cyan-950 dark:text-cyan-200 font-bold'
+                        : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-400'
+                    }`}>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{t('Photo Gallery Albums', 'ফটো গ্যালারি পরিচালনা')}</span>
+                      </span>
+                      {roleCanGallery.source === 'role_override' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold shrink-0">Custom</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Designated Duties & Responsibilities */}
