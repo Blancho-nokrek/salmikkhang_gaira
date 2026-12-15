@@ -27,6 +27,7 @@ import {
   PowerOff,
   CheckCircle2,
   Eye,
+  ClipboardCheck,
 } from 'lucide-react';
 
 interface PermissionBoardProps {
@@ -40,6 +41,7 @@ const PERMISSION_ICONS: Record<PermissionKey, React.ComponentType<{ className?: 
   events: Calendar,
   projects: Layers,
   gallery: ImageIcon,
+  eventRecords: ClipboardCheck,
 };
 
 interface PermissionToggleProps {

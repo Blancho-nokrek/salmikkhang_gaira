@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useCommunity } from '../context/CommunityContext';
-import { Member, MemberStatus, Project, Role, WebsiteFontStyle } from '../types';
+import { Member, MemberStatus, NewsItem, Project, Role, WebsiteFontStyle } from '../types';
 import { VillageResidentsManager } from './VillageResidentsManager';
 import { TreasuryFundsManager } from './TreasuryFundsManager';
 import { OrganizationStructure } from './OrganizationStructure';
 import { PermissionBoard } from './PermissionBoard';
+import { EventRecordsManager } from './EventRecordsManager';
+import { NoticePrintModal } from './NoticePrintModal';
 import { BackgroundSettings } from './BackgroundSettings';
 import { DiscussionForum } from './DiscussionForum';
 import { MemberStatusBadge } from './MemberStatusBadge';
@@ -46,6 +48,8 @@ import {
   MessageSquare,
   AlertTriangle,
   RefreshCw,
+  ClipboardCheck,
+  Printer,
 } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
@@ -55,6 +59,7 @@ export const AdminDashboard: React.FC = () => {
     members,
     joinRequests,
     events,
+    eventRecords,
     news,
     projects,
     gallery,
@@ -107,10 +112,11 @@ export const AdminDashboard: React.FC = () => {
 
   // Active admin section
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'overview' | 'members' | 'roles' | 'permissions' | 'residents' | 'funds' | 'discussions' | 'news' | 'events' | 'projects' | 'gallery' | 'requests' | 'messages' | 'settings'
+    'overview' | 'members' | 'roles' | 'permissions' | 'residents' | 'funds' | 'discussions' | 'news' | 'events' | 'eventRecords' | 'projects' | 'gallery' | 'requests' | 'messages' | 'settings'
   >('overview');
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [printingNotice, setPrintingNotice] = useState<NewsItem | null>(null);
   const permissionSummary = summarizeOverrides(permissionsConfig);
   const activePermissionOverrides =
     permissionSummary.roleOverrideCount + permissionSummary.memberOverrideCount;
@@ -660,6 +666,7 @@ export const AdminDashboard: React.FC = () => {
               { id: 'discussions', labelEn: 'Discussion Forum', labelBn: 'কমিউনিটি ফোরাম', icon: MessageSquare, count: discussions.length },
               { id: 'news', labelEn: 'News & PDF Notices', labelBn: 'নোটিশ ও PDF পরিপত্র', icon: Newspaper, count: news.length },
               { id: 'events', labelEn: 'Events & Audience Manager', labelBn: 'অনুষ্ঠান ও ক্যালেন্ডার', icon: Calendar, count: events.length },
+              { id: 'eventRecords', labelEn: 'Event Records & Attendance', labelBn: 'ইভেন্ট রেকর্ড ও উপস্থিতি', icon: ClipboardCheck, count: eventRecords.length },
               { id: 'requests', labelEn: 'Join Applications', labelBn: 'নতুন সদস্য আবেদন', icon: UserPlus, badge: pendingRequests.length },
               { id: 'projects', labelEn: 'Village Projects Tracker', labelBn: 'উদ্যোগ ও অগ্রগতি', icon: Layers, count: projects.length },
               { id: 'gallery', labelEn: 'Photo Gallery Albums', labelBn: 'ফটো গ্যালারি', icon: ImageIcon, count: gallery.length },
@@ -938,6 +945,11 @@ export const AdminDashboard: React.FC = () => {
               readOnly={isPresidentViewOnly}
               onNavigateToDirectory={() => setActiveAdminTab('members')}
             />
+          )}
+
+          {/* TAB: EVENT RECORDS & ATTENDANCE ARCHIVE */}
+          {activeAdminTab === 'eventRecords' && (
+            <EventRecordsManager isAdmin={isAdminLoggedIn} readOnly={isPresidentViewOnly} />
           )}
 
           {/* 2. MEMBERS DIRECTORY & ADMIN REGISTRATION */}
@@ -1285,7 +1297,16 @@ export const AdminDashboard: React.FC = () => {
                         <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 mt-1">{item.title}</h4>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setPrintingNotice(item)}
+                        className="px-2.5 py-1.5 bg-purple-600/15 dark:bg-purple-500/20 hover:bg-purple-600/25 text-purple-800 dark:text-purple-200 border border-purple-400/30 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors cursor-pointer"
+                        title={t('Print / Save A4 Official Notice PDF', 'A4 অফিসিয়াল নোটিশ PDF প্রিন্ট')}
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>{t('A4 PDF Print', 'A4 PDF প্রিন্ট')}</span>
+                      </button>
                       {item.pdfAttachment && (
                         <a
                           href={item.pdfAttachment.dataUrl}
@@ -2769,6 +2790,8 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      <NoticePrintModal notice={printingNotice} onClose={() => setPrintingNotice(null)} />
 
     </div>
   );

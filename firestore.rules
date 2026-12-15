@@ -64,7 +64,8 @@ service cloud.firestore {
         (permKey == 'notices' && memberRole() in ['Publicity Secretary', 'General Secretary', 'Joint Secretary']) ||
         (permKey == 'events' && memberRole() in ['Vice President', 'General Secretary', 'Joint Secretary', 'Organizing Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary', 'Social Welfare Secretary']) ||
         (permKey == 'projects' && memberRole() in ['Vice President', 'General Secretary', 'Organizing Secretary', 'Social Welfare Secretary', 'Education & Library Secretary', 'Youth Coordinator']) ||
-        (permKey == 'gallery' && memberRole() in ['General Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary']);
+        (permKey == 'gallery' && memberRole() in ['General Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary']) ||
+        (permKey == 'eventRecords' && memberRole() in ['Vice President', 'General Secretary', 'Organizing Secretary']);
     }
     function hasRoleOverride(permKey) {
       return exists(/databases/$(database)/documents/settings/permissions) &&
@@ -109,6 +110,9 @@ service cloud.firestore {
     function isGalleryManager() {
       return hasDynamicPermission('gallery');
     }
+    function isEventRecordManager() {
+      return hasDynamicPermission('eventRecords');
+    }
 
     // ───────── Entity Validation Helpers ─────────
     function isValidSettings(data, settingId) {
@@ -149,13 +153,14 @@ service cloud.firestore {
 
     function isValidCustomPermissions(perms) {
       return perms is map &&
-        perms.keys().hasOnly(['funds', 'residents', 'notices', 'events', 'projects', 'gallery']) &&
+        perms.keys().hasOnly(['funds', 'residents', 'notices', 'events', 'projects', 'gallery', 'eventRecords']) &&
         (!('funds' in perms) || perms.funds is bool) &&
         (!('residents' in perms) || perms.residents is bool) &&
         (!('notices' in perms) || perms.notices is bool) &&
         (!('events' in perms) || perms.events is bool) &&
         (!('projects' in perms) || perms.projects is bool) &&
-        (!('gallery' in perms) || perms.gallery is bool);
+        (!('gallery' in perms) || perms.gallery is bool) &&
+        (!('eventRecords' in perms) || perms.eventRecords is bool);
     }
 
     function isValidAdminUser(data) {
@@ -253,6 +258,33 @@ service cloud.firestore {
         (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
         (!('descriptionBn' in data) || (data.descriptionBn is string && data.descriptionBn.size() <= 5000)) &&
         (!('image' in data) || (data.image is string && data.image.size() <= 450000));
+    }
+
+    function isValidEventRecord(data) {
+      return data.keys().hasAll(['id', 'recordNo', 'title', 'date', 'category', 'attendees', 'attendeeMemberIds', 'recordedBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'recordNo', 'sourceEventId', 'title', 'titleBn', 'date', 'location', 'locationBn', 'category', 'categoryBn', 'noticeTitle', 'noticeTitleBn', 'noticeBody', 'noticeBodyBn', 'attendees', 'attendeeMemberIds', 'recordedBy', 'recordedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.recordNo is string && data.recordNo.size() >= 1 && data.recordNo.size() <= 40 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.date is string && data.date.size() <= 40 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.attendees is list && data.attendees.size() <= 500 &&
+        (data.attendees.size() == 0 || data.attendees[0] is map) &&
+        data.attendeeMemberIds is list && data.attendeeMemberIds.size() <= 500 &&
+        (data.attendeeMemberIds.size() == 0 || data.attendeeMemberIds[0] is string) &&
+        data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 120 &&
+        data.createdAt is string && data.createdAt.size() <= 60 &&
+        (!('sourceEventId' in data) || (data.sourceEventId is string && data.sourceEventId.size() <= 128)) &&
+        (!('titleBn' in data) || (data.titleBn is string && data.titleBn.size() <= 300)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 200)) &&
+        (!('locationBn' in data) || (data.locationBn is string && data.locationBn.size() <= 240)) &&
+        (!('categoryBn' in data) || (data.categoryBn is string && data.categoryBn.size() <= 80)) &&
+        (!('noticeTitle' in data) || (data.noticeTitle is string && data.noticeTitle.size() <= 240)) &&
+        (!('noticeTitleBn' in data) || (data.noticeTitleBn is string && data.noticeTitleBn.size() <= 300)) &&
+        (!('noticeBody' in data) || (data.noticeBody is string && data.noticeBody.size() <= 8000)) &&
+        (!('noticeBodyBn' in data) || (data.noticeBodyBn is string && data.noticeBodyBn.size() <= 10000)) &&
+        (!('recordedByUid' in data) || (data.recordedByUid is string && data.recordedByUid.size() <= 128)) &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60));
     }
 
     function isValidProject(data) {
@@ -489,6 +521,19 @@ service cloud.firestore {
         (isVerifiedMember() && incoming().diff(existing()).affectedKeys().hasOnly(['rsvps']))
       );
       allow delete: if isValidId(eventId) && isEventManager();
+    }
+
+    match /eventRecords/{recordId} {
+      allow get: if isValidId(recordId) && (
+        isEventRecordManager() ||
+        isPresident() ||
+        (hasRoleGrant() && 'attendeeMemberIds' in existing() && roleGrantData().memberId in existing().attendeeMemberIds)
+      );
+      allow list: if isEventRecordManager() || isPresident();
+      allow list: if hasRoleGrant() && roleGrantData().memberId in resource.data.attendeeMemberIds;
+      allow create: if isValidId(recordId) && isEventRecordManager() && isValidEventRecord(incoming());
+      allow update: if isValidId(recordId) && isEventRecordManager() && isValidEventRecord(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(recordId) && isEventRecordManager();
     }
 
     match /projects/{projectId} {

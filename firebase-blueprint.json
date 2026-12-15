@@ -151,6 +151,34 @@
       },
       "required": ["id", "title", "date", "category", "status", "visibility", "rsvps"]
     },
+    "EventRecord": {
+      "title": "EventRecord",
+      "description": "Independent archived event record with attendance register and preserved notice snapshot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "recordNo": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "sourceEventId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "titleBn": { "type": "string", "maxLength": 300 },
+        "date": { "type": "string", "maxLength": 40 },
+        "location": { "type": "string", "maxLength": 200 },
+        "locationBn": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "categoryBn": { "type": "string", "maxLength": 80 },
+        "noticeTitle": { "type": "string", "maxLength": 240 },
+        "noticeTitleBn": { "type": "string", "maxLength": 300 },
+        "noticeBody": { "type": "string", "maxLength": 8000 },
+        "noticeBodyBn": { "type": "string", "maxLength": 10000 },
+        "attendees": { "type": "array" },
+        "attendeeMemberIds": { "type": "array" },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "recordedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "recordNo", "title", "date", "category", "attendees", "attendeeMemberIds", "recordedBy", "createdAt"]
+    },
     "Project": {
       "title": "Project",
       "description": "Grassroots village project with progress percentage.",
@@ -345,6 +373,10 @@
     "/events/{eventId}": {
       "schema": { "$ref": "#/entities/CommunityEvent" },
       "description": "Community events and member RSVPs."
+    },
+    "/eventRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/EventRecord" },
+      "description": "Independent archived event records and member attendance registers."
     },
     "/projects/{projectId}": {
       "schema": { "$ref": "#/entities/Project" },

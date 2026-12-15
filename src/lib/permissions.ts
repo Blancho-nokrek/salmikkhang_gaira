@@ -7,6 +7,7 @@ export const PERMISSION_KEYS = [
   'events',
   'projects',
   'gallery',
+  'eventRecords',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -85,6 +86,15 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     descriptionEn: 'Upload, edit, and curate community event photos in the public gallery.',
     descriptionBn: 'কমিউনিটি গ্যালারিতে ছবি আপলোড, সম্পাদনা ও পরিচালনা।',
   },
+  {
+    key: 'eventRecords',
+    labelEn: 'Event Records & Attendance',
+    labelBn: 'ইভেন্ট রেকর্ড ও উপস্থিতি',
+    shortEn: 'Event Records',
+    shortBn: 'ইভেন্ট রেকর্ড',
+    descriptionEn: 'View everyone’s attendance archive, record event attendance, and delete full event records.',
+    descriptionBn: 'সবার উপস্থিতির তালিকা দেখা, ইভেন্ট রেকর্ড সংরক্ষণ ও সম্পূর্ণ ইভেন্ট রেকর্ড ডিলিট করা।',
+  },
 ];
 
 export const EMPTY_PERMISSIONS_CONFIG: DynamicPermissionsConfig = {
@@ -155,6 +165,12 @@ export function getDefaultRolePermission(role: Role | undefined, permission: Per
         role === 'General Secretary' ||
         role === 'Publicity Secretary' ||
         role === 'Sports & Cultural Secretary'
+      );
+    case 'eventRecords':
+      return (
+        role === 'Vice President' ||
+        role === 'General Secretary' ||
+        role === 'Organizing Secretary'
       );
     default:
       return false;

@@ -187,7 +187,9 @@ header.sticky {
   background-color: rgba(5, 31, 24, 0.94);
 }
 #cashier-receipt-print-area,
-.dark #cashier-receipt-print-area {
+.dark #cashier-receipt-print-area,
+#official-notice-print-area,
+.dark #official-notice-print-area {
   background: #ffffff !important;
   background-color: #ffffff !important;
   color: #0f172a !important;
@@ -630,5 +632,80 @@ html.theme-anim .glass-surface {
   #cashier-receipt-print-area table {
     border-collapse: collapse !important;
     width: 100% !important;
+  }
+
+  /* ───────── Official A4 Notice Circular Printing (Physical Notice Board Ready) ───────── */
+  body:has(#official-notice-print-area) > *:not(:has(#official-notice-print-area)):not(#official-notice-print-area),
+  body.printing-official-notice > *:not(:has(#official-notice-print-area)):not(#official-notice-print-area) {
+    display: none !important;
+  }
+
+  body:has(#official-notice-print-area) *:not(:has(#official-notice-print-area)):not(#official-notice-print-area):not(#official-notice-print-area *),
+  body.printing-official-notice *:not(:has(#official-notice-print-area)):not(#official-notice-print-area):not(#official-notice-print-area *) {
+    display: none !important;
+  }
+
+  html:has(#official-notice-print-area),
+  body:has(#official-notice-print-area),
+  body:has(#official-notice-print-area) *:has(#official-notice-print-area),
+  body.printing-official-notice *:has(#official-notice-print-area) {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+    display: block !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  #official-notice-print-area {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: 190mm !important;
+    min-height: 274mm !important;
+    margin: 0 auto !important;
+    padding: 14mm 16mm !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border: 2px solid #064e3b !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  #official-notice-print-area .notice-watermark {
+    position: absolute !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 0 !important;
+  }
+
+  #official-notice-print-area .notice-watermark-inner {
+    opacity: 0.08 !important;
+  }
+
+  #official-notice-print-area * {
+    text-shadow: none !important;
+    box-shadow: none !important;
   }
 }

@@ -25,6 +25,11 @@ import {
   Compass,
   ArrowRight,
   TrendingUp,
+  Sprout,
+  CalendarDays,
+  Newspaper,
+  Layers,
+  Images,
 } from 'lucide-react';
 
 // Logo image
@@ -243,13 +248,63 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 -mt-6 sm:-mt-8 relative z-20">
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4">
           {[
-            { id: 'about', icon: '♧', labelEn: 'About Us', labelBn: 'পরিচিতি', descEn: 'Mission & roots', descBn: 'আমাদের লক্ষ্য' },
-            { id: 'events', icon: '▣', labelEn: 'Events', labelBn: 'অনুষ্ঠান', descEn: 'RSVP & attend', descBn: 'আসন্ন আয়োজন' },
-            { id: 'news', icon: '▤', labelEn: 'News', labelBn: 'সংবাদ', descEn: 'Notices & updates', descBn: 'নোটিশ ও খবর' },
-            { id: 'projects', icon: '⌂', labelEn: 'Projects', labelBn: 'উদ্যোগ', descEn: 'Green & school', descBn: 'চলমান কাজ' },
-            { id: 'gallery', icon: '▧', labelEn: 'Gallery', labelBn: 'গ্যালারি', descEn: 'Photos & moments', descBn: 'স্মৃতি ও ছবি' },
-            { id: 'contact', icon: '✉', labelEn: 'Contact', labelBn: 'যোগাযোগ', descEn: 'Reach organizers', descBn: 'বার্তা পাঠান' },
-          ].map((item, idx) => (
+            {
+              id: 'about',
+              Icon: Sprout,
+              badgeClass: 'bg-gradient-to-br from-emerald-500/20 to-teal-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 group-hover:from-emerald-500 group-hover:to-teal-500 group-hover:text-white',
+              labelEn: 'About Us',
+              labelBn: 'পরিচিতি',
+              descEn: 'Mission & roots',
+              descBn: 'আমাদের লক্ষ্য',
+            },
+            {
+              id: 'events',
+              Icon: CalendarDays,
+              badgeClass: 'bg-gradient-to-br from-sky-500/20 to-blue-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 group-hover:from-sky-500 group-hover:to-blue-600 group-hover:text-white',
+              labelEn: 'Events',
+              labelBn: 'অনুষ্ঠান',
+              descEn: 'RSVP & attend',
+              descBn: 'আসন্ন আয়োজন',
+            },
+            {
+              id: 'news',
+              Icon: Newspaper,
+              badgeClass: 'bg-gradient-to-br from-amber-500/20 to-orange-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 group-hover:from-amber-500 group-hover:to-orange-500 group-hover:text-white',
+              labelEn: 'News',
+              labelBn: 'সংবাদ',
+              descEn: 'Notices & updates',
+              descBn: 'নোটিশ ও খবর',
+            },
+            {
+              id: 'projects',
+              Icon: Layers,
+              badgeClass: 'bg-gradient-to-br from-violet-500/20 to-purple-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30 group-hover:from-violet-500 group-hover:to-purple-600 group-hover:text-white',
+              labelEn: 'Projects',
+              labelBn: 'উদ্যোগ',
+              descEn: 'Green & school',
+              descBn: 'চলমান কাজ',
+            },
+            {
+              id: 'gallery',
+              Icon: Images,
+              badgeClass: 'bg-gradient-to-br from-pink-500/20 to-rose-500/15 text-pink-700 dark:text-rose-300 border-pink-500/30 group-hover:from-pink-500 group-hover:to-rose-500 group-hover:text-white',
+              labelEn: 'Gallery',
+              labelBn: 'গ্যালারি',
+              descEn: 'Photos & moments',
+              descBn: 'স্মৃতি ও ছবি',
+            },
+            {
+              id: 'contact',
+              Icon: Mail,
+              badgeClass: 'bg-gradient-to-br from-lime-500/20 to-emerald-500/15 text-emerald-700 dark:text-lime-300 border-lime-500/30 group-hover:from-emerald-600 group-hover:to-lime-500 group-hover:text-white',
+              labelEn: 'Contact',
+              labelBn: 'যোগাযোগ',
+              descEn: 'Reach organizers',
+              descBn: 'বার্তা পাঠান',
+            },
+          ].map((item, idx) => {
+            const NavIcon = item.Icon;
+            return (
             <a
               key={item.id}
               href={`#${item.id}`}
@@ -258,8 +313,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               className="glass-card relative overflow-hidden hover:border-emerald-500/40 p-3.5 sm:p-4 rounded-2xl border border-white/40 dark:border-white/10 shadow-lg transition-[transform,border-color,box-shadow] group flex flex-col justify-between"
             >
               <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
-              <div className="text-lg sm:text-xl text-emerald-800 dark:text-emerald-400 font-bold mb-1.5 sm:mb-2 group-hover:scale-110 group-hover:-translate-y-0.5 transition-transform duration-300">
-                {item.icon}
+              <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border flex items-center justify-center mb-2.5 sm:mb-3 shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-md ${item.badgeClass}`}>
+                <NavIcon className="w-5 h-5" strokeWidth={2.2} />
               </div>
               <div>
                 <div className="font-bold text-xs sm:text-sm text-slate-950 dark:text-slate-100 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
@@ -270,7 +325,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                 </div>
               </div>
             </a>
-          ))}
+            );
+          })}
         </div>
       </section>
 

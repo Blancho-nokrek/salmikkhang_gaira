@@ -188,3 +188,38 @@ test('sanitizeDynamicPermissionsConfig drops invalid keys, Admin overrides, and 
   const clearedMember = clearMemberOverrides(clearedRole, 'm-01');
   assert.deepEqual(clearedMember.memberOverrides, {});
 });
+
+test('eventRecords permission defaults and dynamic toggles work for roles and individual members', () => {
+  assert.equal(getDefaultRolePermission('Admin', 'eventRecords'), true);
+  assert.equal(getDefaultRolePermission('General Secretary', 'eventRecords'), true);
+  assert.equal(getDefaultRolePermission('Organizing Secretary', 'eventRecords'), true);
+  assert.equal(getDefaultRolePermission('Member', 'eventRecords'), false);
+  assert.equal(getDefaultRolePermission('Data Collector', 'eventRecords'), false);
+
+  const grantedMember = applyMemberPermissionToggle(
+    EMPTY_PERMISSIONS_CONFIG,
+    'm-member-1',
+    'Member',
+    'eventRecords',
+    true
+  );
+  assert.equal(
+    resolveEffectivePermission({
+      role: 'Member',
+      memberId: 'm-member-1',
+      config: grantedMember,
+      permission: 'eventRecords',
+    }),
+    true
+  );
+  assert.equal(
+    resolveEffectivePermission({
+      role: 'Member',
+      memberId: 'm-member-2',
+      config: grantedMember,
+      permission: 'eventRecords',
+    }),
+    false
+  );
+});
+

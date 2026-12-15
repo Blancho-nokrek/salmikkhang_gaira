@@ -53,6 +53,8 @@ import type {
   FundTransaction,
   CommunitySettings,
   MemberNotification,
+  EventRecord,
+  EventAttendanceEntry,
 } from '../types';
 
 export function cleanObj<T extends Record<string, any>>(obj: T): Partial<T> {
@@ -236,6 +238,56 @@ export function toEventPayload(ev: CommunityEvent) {
     status: ['Upcoming', 'Past', 'Planning'].includes(ev.status) ? ev.status : 'Upcoming',
     visibility: ev.visibility === 'members_only' ? 'members_only' : 'public',
     rsvps: sanitizeStringList(ev.rsvps, 500, 160),
+  });
+}
+
+export function toEventRecordPayload(record: EventRecord, uid?: string) {
+  const safeAttendees: EventAttendanceEntry[] = Array.isArray(record.attendees)
+    ? record.attendees
+        .filter((a) => a && typeof a.memberId === 'string' && a.memberId.trim().length > 0)
+        .slice(0, 500)
+        .map((a) =>
+          cleanObj({
+            memberId: sanitizeId(a.memberId),
+            memberNo: clampStr(a.memberNo, 40),
+            name: clampRequiredStr(a.name, 120, 'Member'),
+            role: clampStr(a.role, 80, 'Member'),
+            status:
+              a.status === 'Absent' || a.status === 'Excused' ? a.status : 'Present',
+            ...(a.note && a.note.trim() ? { note: clampStr(a.note.trim(), 200) } : {}),
+          }) as EventAttendanceEntry
+        )
+    : [];
+
+  const presentMemberIds = Array.from(
+    new Set(
+      safeAttendees
+        .filter((a) => a.status === 'Present')
+        .map((a) => a.memberId)
+    )
+  ).slice(0, 500);
+
+  return cleanObj({
+    id: sanitizeId(record.id),
+    recordNo: clampRequiredStr(record.recordNo, 40, `EVR-${new Date().getFullYear()}-001`),
+    ...(record.sourceEventId ? { sourceEventId: sanitizeId(record.sourceEventId) } : {}),
+    title: clampRequiredStr(record.title, 240, 'Event Record'),
+    titleBn: clampStr(record.titleBn, 300),
+    date: clampStr(record.date, 40, new Date().toISOString().split('T')[0]),
+    location: clampStr(record.location, 200),
+    locationBn: clampStr(record.locationBn, 240),
+    category: clampRequiredStr(record.category, 80, 'Meeting'),
+    categoryBn: clampStr(record.categoryBn, 80),
+    ...(record.noticeTitle ? { noticeTitle: clampStr(record.noticeTitle, 240) } : {}),
+    ...(record.noticeTitleBn ? { noticeTitleBn: clampStr(record.noticeTitleBn, 300) } : {}),
+    ...(record.noticeBody ? { noticeBody: clampStr(record.noticeBody, 8000) } : {}),
+    ...(record.noticeBodyBn ? { noticeBodyBn: clampStr(record.noticeBodyBn, 10000) } : {}),
+    attendees: safeAttendees,
+    attendeeMemberIds: presentMemberIds,
+    recordedBy: clampRequiredStr(record.recordedBy, 120, 'Admin Council'),
+    recordedByUid: clampStr(record.recordedByUid || uid || auth.currentUser?.uid || 'admin', 128),
+    createdAt: clampStr(record.createdAt, 60, new Date().toISOString()),
+    ...(record.updatedAt ? { updatedAt: clampStr(record.updatedAt, 60) } : {}),
   });
 }
 

@@ -53,6 +53,7 @@ import {
   toResidentPrivatePayload,
   toNewsPayload,
   toEventPayload,
+  toEventRecordPayload,
   toProjectPayload,
   toGalleryPayload,
   toFundPayload,
@@ -131,6 +132,7 @@ import {
   Language,
   Theme,
   MemberNotification,
+  EventRecord,
 } from '../types';
 import {
   canManageMembers as checkCanManageMembers,
@@ -218,6 +220,7 @@ interface CommunityContextType {
   canManageProjectsPermission: () => boolean;
   canManageMembersPermission: () => boolean;
   canManageGalleryPermission: () => boolean;
+  canManageEventRecordsPermission: () => boolean;
   assignMemberRole: (memberId: string, newRole: Role) => void;
   toggleRolePermission: (role: Role, permission: PermissionKey, enabled: boolean) => Promise<boolean>;
   toggleMemberPermission: (memberId: string, permission: PermissionKey, enabled: boolean) => Promise<boolean>;
@@ -229,6 +232,7 @@ interface CommunityContextType {
   members: Member[];
   joinRequests: JoinRequest[];
   events: CommunityEvent[];
+  eventRecords: EventRecord[];
   news: NewsItem[];
   notifications: MemberNotification[];
   markNotificationAsRead: (id: string) => void;
@@ -274,6 +278,12 @@ interface CommunityContextType {
   addEvent: (event: Omit<CommunityEvent, 'id' | 'rsvps'>) => void;
   updateEvent: (id: string, event: Partial<CommunityEvent>) => void;
   deleteEvent: (id: string) => void;
+
+  addEventRecord: (
+    record: Omit<EventRecord, 'id' | 'recordNo' | 'attendeeMemberIds' | 'recordedBy' | 'recordedByUid' | 'createdAt'>
+  ) => boolean;
+  updateEventRecord: (id: string, record: Partial<EventRecord>) => boolean;
+  deleteEventRecord: (id: string) => boolean;
 
   addNewsItem: (item: Omit<NewsItem, 'id'>) => void;
   updateNewsItem: (id: string, item: Partial<NewsItem>) => void;
@@ -415,6 +425,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [members, setMembers] = useState<Member[]>([]);
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [events, setEvents] = useState<CommunityEvent[]>([]);
+  const [eventRecords, setEventRecords] = useState<EventRecord[]>([]);
   const [news, setNews] = useState<NewsItem[]>([]);
   const [notifications, setNotifications] = useState<MemberNotification[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -513,6 +524,18 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const isCollector = Boolean(
     isAuthorizedMember &&
       (isAdminLoggedIn || grantedRole === 'President' || liveSelfHasResidentsAccess)
+  );
+  const liveSelfHasEventRecordsAccess = resolveEffectivePermission({
+    role: grantedRole || undefined,
+    isAdmin: isAdminLoggedIn,
+    memberId: grantedMemberId,
+    directCustomPermissions: grantedCustomPermissions,
+    config: permissionsConfig,
+    permission: 'eventRecords',
+  });
+  const canAuditAllEventRecords = Boolean(
+    isAuthorizedMember &&
+      (isAdminLoggedIn || grantedRole === 'President' || liveSelfHasEventRecordsAccess)
   );
   const canViewAdminInbox = Boolean(
     isAuthorizedMember && (isAdminLoggedIn || grantedRole === 'President')
@@ -1554,6 +1577,38 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, [authInitialized, canViewAdminInbox]);
 
+  // 5b. Event Records & Attendance Listener (all records for Admin/President/Managers; strictly own attended events for regular Members)
+  useEffect(() => {
+    if (!authInitialized || !isAuthorizedMember) {
+      setEventRecords([]);
+      return;
+    }
+
+    if (!canAuditAllEventRecords && !grantedMemberId) {
+      setEventRecords([]);
+      return;
+    }
+
+    const recordsQuery = canAuditAllEventRecords
+      ? collection(db, 'eventRecords')
+      : query(
+          collection(db, 'eventRecords'),
+          where('attendeeMemberIds', 'array-contains', grantedMemberId as string)
+        );
+
+    const unsubEventRecords = onSnapshot(
+      recordsQuery,
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as EventRecord);
+        list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setEventRecords(list);
+      },
+      (error) => handleListenerError(error, OperationType.LIST, 'eventRecords')
+    );
+
+    return () => unsubEventRecords();
+  }, [authInitialized, isAuthorizedMember, canAuditAllEventRecords, grantedMemberId]);
+
   // 6. Sync currentMember profile from signed-in Google user + live members list (and keep Admin preview live)
   useEffect(() => {
     if (!firebaseUser?.emailVerified || !firebaseUser?.email) {
@@ -2039,6 +2094,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const canManageEventsPermission = (): boolean => checkDynamicPermission('events');
   const canManageProjectsPermission = (): boolean => checkDynamicPermission('projects');
   const canManageGalleryPermission = (): boolean => checkDynamicPermission('gallery');
+  const canManageEventRecordsPermission = (): boolean => checkDynamicPermission('eventRecords');
 
   const canManageMembersPermission = (): boolean => {
     return checkCanManageMembers(currentMember?.role, isAdminLoggedIn && !previewMemberId);
@@ -3076,6 +3132,148 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     })();
   };
 
+  // Independent Event Records & Attendance Archive (survives deleting events/notices)
+  const addEventRecord = (
+    record: Omit<EventRecord, 'id' | 'recordNo' | 'attendeeMemberIds' | 'recordedBy' | 'recordedByUid' | 'createdAt'>
+  ): boolean => {
+    if (!canManageEventRecordsPermission()) {
+      showToast(
+        t(
+          'Access Denied: Only Admin or an authorized Event Record manager can add records.',
+          'অনুমতি নেই: শুধুমাত্র অ্যাডমিন বা দায়িত্বপ্রাপ্ত ব্যক্তি ইভেন্ট রেকর্ড যুক্ত করতে পারবেন।'
+        ),
+        'warning'
+      );
+      return false;
+    }
+
+    const uid = auth.currentUser?.uid || 'admin';
+    const recordNo = nextSequentialCode('EVR', eventRecords.map((r) => r.recordNo));
+    const recordedBy = currentMember?.name
+      ? `${currentMember.name} (${currentMember.role})`
+      : isAdminLoggedIn
+      ? 'Admin Council'
+      : 'Event Coordinator';
+    const attendees = Array.isArray(record.attendees) ? record.attendees : [];
+    const presentIds = Array.from(
+      new Set(
+        attendees
+          .filter((a) => a.status === 'Present' && a.memberId)
+          .map((a) => sanitizeId(a.memberId))
+      )
+    );
+    const newRecord: EventRecord = {
+      ...record,
+      id: `evr-${Date.now()}`,
+      recordNo,
+      attendees,
+      attendeeMemberIds: presentIds,
+      recordedBy,
+      recordedByUid: uid,
+      createdAt: new Date().toISOString(),
+    };
+
+    const prevRecords = eventRecords;
+    setEventRecords((prev) => [newRecord, ...prev]);
+    void (async () => {
+      try {
+        await fsSet(
+          `eventRecords/${sanitizeId(newRecord.id)}`,
+          toEventRecordPayload(newRecord, uid),
+          OperationType.CREATE
+        );
+        showToast(
+          t('Event record & attendance archived permanently!', 'ইভেন্ট রেকর্ড ও উপস্থিতি স্থায়ীভাবে সংরক্ষিত হয়েছে!'),
+          'success'
+        );
+      } catch {
+        setEventRecords(prevRecords);
+        notifyCloudSyncFailure();
+      }
+    })();
+    return true;
+  };
+
+  const updateEventRecord = (id: string, updated: Partial<EventRecord>): boolean => {
+    if (!canManageEventRecordsPermission()) {
+      showToast(
+        t(
+          'Access Denied: Only Admin or an authorized Event Record manager can update records.',
+          'অনুমতি নেই: শুধুমাত্র অ্যাডমিন বা দায়িত্বপ্রাপ্ত ব্যক্তি ইভেন্ট রেকর্ড এডিট করতে পারবেন।'
+        ),
+        'warning'
+      );
+      return false;
+    }
+    const existingRec = eventRecords.find((r) => r.id === id);
+    if (!existingRec) return false;
+
+    const mergedAttendees = Array.isArray(updated.attendees) ? updated.attendees : existingRec.attendees;
+    const presentIds = Array.from(
+      new Set(
+        mergedAttendees
+          .filter((a) => a.status === 'Present' && a.memberId)
+          .map((a) => sanitizeId(a.memberId))
+      )
+    );
+    const merged: EventRecord = {
+      ...existingRec,
+      ...updated,
+      id: existingRec.id,
+      attendees: mergedAttendees,
+      attendeeMemberIds: presentIds,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const prevRecords = eventRecords;
+    setEventRecords((prev) => prev.map((r) => (r.id === id ? merged : r)));
+    void (async () => {
+      try {
+        await fsSet(
+          `eventRecords/${sanitizeId(id)}`,
+          toEventRecordPayload(merged),
+          OperationType.UPDATE
+        );
+        showToast(
+          t('Event record & attendance updated!', 'ইভেন্ট রেকর্ড ও উপস্থিতি হালনাগাদ করা হয়েছে!'),
+          'success'
+        );
+      } catch {
+        setEventRecords(prevRecords);
+        notifyCloudSyncFailure();
+      }
+    })();
+    return true;
+  };
+
+  const deleteEventRecord = (id: string): boolean => {
+    if (!canManageEventRecordsPermission()) {
+      showToast(
+        t(
+          'Access Denied: Only Admin or an authorized Event Record manager can delete an event record.',
+          'অনুমতি নেই: শুধুমাত্র অ্যাডমিন বা দায়িত্বপ্রাপ্ত ব্যক্তি সম্পূর্ণ ইভেন্ট রেকর্ড মুছতে পারবেন।'
+        ),
+        'warning'
+      );
+      return false;
+    }
+    const prevRecords = eventRecords;
+    setEventRecords((prev) => prev.filter((r) => r.id !== id));
+    void (async () => {
+      try {
+        await fsDelete(`eventRecords/${sanitizeId(id)}`);
+        showToast(
+          t('Entire event record permanently deleted.', 'সম্পূর্ণ ইভেন্ট রেকর্ড স্থায়ীভাবে মুছে ফেলা হয়েছে।'),
+          'info'
+        );
+      } catch {
+        setEventRecords(prevRecords);
+        notifyCloudSyncFailure();
+      }
+    })();
+    return true;
+  };
+
   // Add Notice with PDF & Notification dispatch
   const addNewsItem = (item: Omit<NewsItem, 'id'>) => {
     if (!canManageNoticesPermission()) return;
@@ -3841,6 +4039,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         canManageProjectsPermission,
         canManageMembersPermission,
         canManageGalleryPermission,
+        canManageEventRecordsPermission,
         assignMemberRole,
         toggleRolePermission,
         toggleMemberPermission,
@@ -3850,6 +4049,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         members,
         joinRequests,
         events: effectiveEvents,
+        eventRecords,
         news: effectiveNews,
         notifications,
         markNotificationAsRead,
@@ -3885,6 +4085,9 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addEvent,
         updateEvent,
         deleteEvent,
+        addEventRecord,
+        updateEventRecord,
+        deleteEventRecord,
         addNewsItem,
         updateNewsItem,
         deleteNewsItem,

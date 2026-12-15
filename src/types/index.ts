@@ -68,6 +68,7 @@ export interface RoleDetail {
   canManageEvents?: boolean;
   canManageProjects?: boolean;
   canManageGallery?: boolean;
+  canManageEventRecords?: boolean;
   badgeColor: string;
 }
 
@@ -123,6 +124,40 @@ export interface CommunityEvent {
   status: 'Upcoming' | 'Past' | 'Planning';
   visibility: 'public' | 'members_only'; // public for all visitors, members_only for registered members
   rsvps: string[]; // array of member emails or names
+}
+
+export type EventAttendanceStatus = 'Present' | 'Absent' | 'Excused';
+
+export interface EventAttendanceEntry {
+  memberId: string;
+  memberNo: string;
+  name: string;
+  role: string;
+  status: EventAttendanceStatus;
+  note?: string;
+}
+
+export interface EventRecord {
+  id: string;
+  recordNo: string; // e.g. "EVR-2026-001"
+  sourceEventId?: string;
+  title: string;
+  titleBn: string;
+  date: string;
+  location: string;
+  locationBn: string;
+  category: string;
+  categoryBn: string;
+  noticeTitle?: string;
+  noticeTitleBn?: string;
+  noticeBody?: string;
+  noticeBodyBn?: string;
+  attendees: EventAttendanceEntry[];
+  attendeeMemberIds: string[]; // memberIds with status === 'Present' for strict self-only Firestore queries
+  recordedBy: string;
+  recordedByUid?: string;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface PdfAttachment {

@@ -5,6 +5,8 @@ import { VillageResidentsManager } from './VillageResidentsManager';
 import { TreasuryFundsManager } from './TreasuryFundsManager';
 import { OrganizationStructure } from './OrganizationStructure';
 import { DiscussionForum } from './DiscussionForum';
+import { EventRecordsManager } from './EventRecordsManager';
+import { NoticePrintModal } from './NoticePrintModal';
 import { MemberStatusBadge } from './MemberStatusBadge';
 import { compressImage, readPdfAsDataUrl, formatFileUploadError } from '../lib/imageUpload';
 import {
@@ -14,7 +16,7 @@ import {
   summarizeMemberStatuses,
 } from '../lib/memberStatus';
 import { safeLower } from '../lib/memberAccess';
-import { MemberStatus } from '../types';
+import { MemberStatus, NewsItem } from '../types';
 import { EVENT_CATEGORIES, getEventCategoryBn, isPresetEventCategory } from '../data/eventCategories';
 import { NEWS_CATEGORIES, getNewsCategoryBn, isPresetNewsCategory } from '../data/newsCategories';
 import { GALLERY_CATEGORIES, getGalleryCategoryBn } from '../data/galleryCategories';
@@ -51,6 +53,8 @@ import {
   Layers,
   Image as ImageIcon,
   Trash2,
+  ClipboardCheck,
+  Printer,
 } from 'lucide-react';
 
 export const MemberPortal: React.FC = () => {
@@ -59,6 +63,7 @@ export const MemberPortal: React.FC = () => {
     currentMember,
     members,
     events,
+    eventRecords,
     news,
     notifications,
     markNotificationAsRead,
@@ -93,6 +98,7 @@ export const MemberPortal: React.FC = () => {
     canManageEventsPermission,
     canManageProjectsPermission,
     canManageGalleryPermission,
+    canManageEventRecordsPermission,
     addNewsItem,
     updateNewsItem,
     addEvent,
@@ -111,7 +117,8 @@ export const MemberPortal: React.FC = () => {
   } = useCommunity();
 
   // Active tab inside member portal
-  const [activeTab, setActiveTab] = useState<'wall' | 'residents' | 'fund' | 'roles' | 'directory' | 'notices' | 'events' | 'projects' | 'gallery'>('wall');
+  const [activeTab, setActiveTab] = useState<'wall' | 'residents' | 'fund' | 'roles' | 'directory' | 'notices' | 'events' | 'eventRecords' | 'projects' | 'gallery'>('wall');
+  const [printingNotice, setPrintingNotice] = useState<NewsItem | null>(null);
 
   // Notification center popup state
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -150,6 +157,21 @@ export const MemberPortal: React.FC = () => {
   const canManageEvents = canManageEventsPermission();
   const canManageProjects = canManageProjectsPermission();
   const canManageGallery = canManageGalleryPermission();
+  const canManageEventRecords = canManageEventRecordsPermission();
+  const canAuditEventRecords =
+    (isAdminLoggedIn && !previewMemberId) ||
+    currentMember?.role === 'President' ||
+    canManageEventRecords;
+  const visibleEventRecordsCount = canAuditEventRecords
+    ? eventRecords.length
+    : currentMember?.id
+    ? eventRecords.filter(
+        (rec) =>
+          (Array.isArray(rec.attendeeMemberIds) && rec.attendeeMemberIds.includes(currentMember.id)) ||
+          (Array.isArray(rec.attendees) &&
+            rec.attendees.some((a) => a.memberId === currentMember.id && a.status === 'Present'))
+      ).length
+    : 0;
 
   useEffect(() => {
     if (!notificationOpen) return;
@@ -1123,6 +1145,13 @@ export const MemberPortal: React.FC = () => {
               { id: 'directory', labelEn: 'Member Directory & Blood Donors', labelBn: 'সদস্য তালিকা ও রক্তদাতা', icon: Users, count: members.length },
               { id: 'notices', labelEn: 'Notice Board & PDF Circulars', labelBn: 'অফিসিয়াল নোটিশ ও PDF', icon: FileText, count: news.length },
               { id: 'events', labelEn: 'Events & RSVP', labelBn: 'ইভেন্ট ও ক্যালেন্ডার', icon: Calendar, count: events.length },
+              {
+                id: 'eventRecords',
+                labelEn: canAuditEventRecords ? 'Event Records & Attendance' : 'My Event Records',
+                labelBn: canAuditEventRecords ? 'ইভেন্ট রেকর্ড ও উপস্থিতি' : 'আমার ইভেন্ট রেকর্ড',
+                icon: ClipboardCheck,
+                count: visibleEventRecordsCount,
+              },
               ...(canManageProjects
                 ? [{ id: 'projects', labelEn: 'Village Projects Manager', labelBn: 'প্রকল্প ও উন্নয়ন কাজ', icon: Layers, count: projects.length }]
                 : []),
@@ -1273,6 +1302,15 @@ export const MemberPortal: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setPrintingNotice(item)}
+                      className="px-2.5 py-1 bg-purple-600/15 dark:bg-purple-500/20 hover:bg-purple-600/25 text-purple-800 dark:text-purple-200 border border-purple-400/30 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                      title={t('Print / Save A4 Official Notice PDF', 'A4 অফিসিয়াল নোটিশ PDF প্রিন্ট')}
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{t('A4 PDF Print', 'A4 PDF প্রিন্ট')}</span>
+                    </button>
                     {item.pdfAttachment && (
                       <span className="text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1">
                         <FileText className="w-4 h-4 shrink-0" />
@@ -1667,6 +1705,11 @@ export const MemberPortal: React.FC = () => {
           </div>
           )}
         </div>
+      )}
+
+      {/* TAB: Event Records & Attendance (Self-only for regular members; full manager for Admin/authorized roles) */}
+      {activeTab === 'eventRecords' && (
+        <EventRecordsManager isAdmin={isAdminLoggedIn && !previewMemberId} />
       )}
 
       {/* TAB: Village Public Records (Visible to Admin, President (read-only) & authorized collectors) */}
@@ -2318,6 +2361,8 @@ export const MemberPortal: React.FC = () => {
           </div>
         </div>
       )}
+
+      <NoticePrintModal notice={printingNotice} onClose={() => setPrintingNotice(null)} />
 
     </div>
   );
