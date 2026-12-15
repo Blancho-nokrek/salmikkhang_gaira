@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getFirestoreTransportSettings,
   isFirestoreConnectivityOrQuotaError,
+  isFirestoreInternalAssertionError,
   resolveFirebaseClientConfig,
   shouldUsePersistentCache,
   type FirebaseClientConfig,
@@ -45,6 +46,22 @@ test('isFirestoreConnectivityOrQuotaError recognizes 10s backend timeout and off
   assert.equal(isFirestoreConnectivityOrQuotaError({ code: 'unavailable' }), true);
   assert.equal(isFirestoreConnectivityOrQuotaError({ code: 'deadline-exceeded' }), true);
   assert.equal(isFirestoreConnectivityOrQuotaError({ code: 'permission-denied' }), false);
+});
+
+test('isFirestoreInternalAssertionError recognizes ca9 and b815 SDK watch-stream crashes', () => {
+  assert.equal(
+    isFirestoreInternalAssertionError(
+      new Error('FIRESTORE (13.5.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: ca9) CONTEXT: {"je":-1,"targetId":1002}')
+    ),
+    true
+  );
+  assert.equal(
+    isFirestoreInternalAssertionError(
+      new Error('FIRESTORE (13.5.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)')
+    ),
+    true
+  );
+  assert.equal(isFirestoreInternalAssertionError(new Error('Missing or insufficient permissions')), false);
 });
 
 test('resolveFirebaseClientConfig supports VITE_FIREBASE_DATABASE_ID and clean project switching', () => {

@@ -5,7 +5,7 @@
       "destination": "https://salmikkhang-ead97.firebaseapp.com/__/auth/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|__/auth/).*)",
       "destination": "/index.html"
     }
   ]

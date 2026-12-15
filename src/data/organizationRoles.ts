@@ -1,4 +1,4 @@
-import { Role, RoleDetail, VillageResident, FundTransaction } from '../types';
+import { Role, RoleDetail } from '../types';
 
 export const ORGANIZATION_ROLES: RoleDetail[] = [
   {
@@ -100,6 +100,7 @@ export const ORGANIZATION_ROLES: RoleDetail[] = [
     canManageNotices: true,
     canManageEvents: true,
     canManageProjects: true,
+    canManageGallery: true,
     badgeColor: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
   },
   {
@@ -216,6 +217,8 @@ export const ORGANIZATION_ROLES: RoleDetail[] = [
       'সদস্যদের উপস্থিতি ও সক্রিয় অংশগ্রহণের রেকর্ড রাখা'
     ],
     canManageMembers: true,
+    canManageEvents: true,
+    canManageProjects: true,
     badgeColor: 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800'
   },
   {
@@ -287,6 +290,7 @@ export const ORGANIZATION_ROLES: RoleDetail[] = [
       'জরুরি রোগী ও গর্ভবতী মায়েদের রক্তদাতাদের সাথে তাৎক্ষণিক সংযোগ',
       'গ্রামের রাস্তাঘাট পরিষ্কার ও পরিবেশ সচেতনতামূলক ক্যাম্পেইন পরিচালনা'
     ],
+    canManageEvents: true,
     canManageProjects: true,
     badgeColor: 'bg-lime-100 text-lime-900 dark:bg-lime-950 dark:text-lime-300 border-lime-200 dark:border-lime-800'
   },
@@ -333,6 +337,7 @@ export const ORGANIZATION_ROLES: RoleDetail[] = [
       'গ্রামের শৃঙ্খলা ও সচেতনতা সৃষ্টিতে অগ্রণী ভূমিকা রাখা',
       'নতুনদের সামাজিক দায়বদ্ধতা ও নেতৃত্ব বিকাশে সাহায্য করা'
     ],
+    canManageProjects: true,
     badgeColor: 'bg-fuchsia-100 text-fuchsia-900 dark:bg-fuchsia-950 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-800'
   },
   {
@@ -453,13 +458,28 @@ export function canManageNotices(role?: Role, isAdmin = false): boolean {
 export function canManageEvents(role?: Role, isAdmin = false): boolean {
   if (isAdmin || role === 'Admin') return true;
   if (!role || role === 'President') return false;
-  return role === 'General Secretary' || role === 'Joint Secretary' || role === 'Publicity Secretary' || role === 'Sports & Cultural Secretary';
+  return (
+    role === 'Vice President' ||
+    role === 'General Secretary' ||
+    role === 'Joint Secretary' ||
+    role === 'Organizing Secretary' ||
+    role === 'Publicity Secretary' ||
+    role === 'Sports & Cultural Secretary' ||
+    role === 'Social Welfare Secretary'
+  );
 }
 
 export function canManageProjects(role?: Role, isAdmin = false): boolean {
   if (isAdmin || role === 'Admin') return true;
   if (!role || role === 'President') return false;
-  return role === 'General Secretary' || role === 'Social Welfare Secretary' || role === 'Education & Library Secretary' || role === 'Organizing Secretary';
+  return (
+    role === 'Vice President' ||
+    role === 'General Secretary' ||
+    role === 'Organizing Secretary' ||
+    role === 'Social Welfare Secretary' ||
+    role === 'Education & Library Secretary' ||
+    role === 'Youth Coordinator'
+  );
 }
 
 export function canManageMembers(role?: Role, isAdmin = false): boolean {
@@ -471,10 +491,9 @@ export function canManageMembers(role?: Role, isAdmin = false): boolean {
 export function canManageGallery(role?: Role, isAdmin = false): boolean {
   if (isAdmin || role === 'Admin') return true;
   if (!role || role === 'President') return false;
-  return role === 'Publicity Secretary' || role === 'Sports & Cultural Secretary';
+  return (
+    role === 'General Secretary' ||
+    role === 'Publicity Secretary' ||
+    role === 'Sports & Cultural Secretary'
+  );
 }
-
-// Keep empty: village residents and treasury funds load exclusively from uploaded Firestore records
-export const initialVillageResidents: VillageResident[] = [];
-
-export const initialDetailedFunds: FundTransaction[] = [];

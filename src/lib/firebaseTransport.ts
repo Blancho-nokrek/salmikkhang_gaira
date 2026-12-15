@@ -141,3 +141,20 @@ export function isFirestoreConnectivityOrQuotaError(error: unknown): boolean {
     msg.includes("backend didn't respond")
   );
 }
+
+export function isFirestoreInternalAssertionError(error: unknown): boolean {
+  const msg = (
+    error instanceof Error
+      ? `${error.message} ${error.stack || ''}`
+      : typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as { message?: unknown }).message || '')
+      : String(error || '')
+  ).toLowerCase();
+
+  return (
+    msg.includes('firestore') &&
+    (msg.includes('internal assertion failed') ||
+      msg.includes('(id: ca9)') ||
+      msg.includes('(id: b815)'))
+  );
+}

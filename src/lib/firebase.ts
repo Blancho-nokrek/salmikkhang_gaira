@@ -6,7 +6,6 @@ import {
   memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
-  enableNetwork,
   setLogLevel,
   doc,
   getDocFromServer,
@@ -17,12 +16,13 @@ import {
   detectEmbeddedIframe,
   getFirestoreTransportSettings,
   isFirestoreConnectivityOrQuotaError,
+  isFirestoreInternalAssertionError,
   resolveFirebaseClientConfig,
   shouldUsePersistentCache,
   type FirebaseClientConfig,
 } from './firebaseTransport';
 
-export { isFirestoreConnectivityOrQuotaError };
+export { isFirestoreConnectivityOrQuotaError, isFirestoreInternalAssertionError };
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'salmikkhang@gmail.com';
 export const BOOTSTRAP_ADMIN_EMAILS = [
@@ -103,17 +103,43 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+// Firestore manages online/offline reconnection internally via its BrowserConnectivityMonitor.
+// Guard against upstream SDK watch-stream internal assertions (ID: ca9 / b815) so the tab recovers cleanly once instead of looping.
+const FIRESTORE_RECOVERY_KEY = 'salmikkhang_fs_recovery_ts';
+const FIRESTORE_RECOVERY_COOLDOWN_MS = 60_000;
+
 if (typeof window !== 'undefined') {
-  const reconnectFirestore = () => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    void enableNetwork(db).catch(() => {
-      // Ignore reconnect errors when network is still stabilizing
-    });
+  let recoveryScheduled = false;
+
+  const recoverFromFirestoreAssertion = (err: unknown): boolean => {
+    if (!isFirestoreInternalAssertionError(err)) return false;
+    if (recoveryScheduled) return true;
+    recoveryScheduled = true;
+
+    try {
+      const now = Date.now();
+      const last = Number(sessionStorage.getItem(FIRESTORE_RECOVERY_KEY) || '0');
+      if (!Number.isFinite(last) || now - last > FIRESTORE_RECOVERY_COOLDOWN_MS) {
+        sessionStorage.setItem(FIRESTORE_RECOVERY_KEY, String(now));
+        window.setTimeout(() => {
+          window.location.reload();
+        }, 250);
+      }
+    } catch {
+      // sessionStorage may be blocked in sandboxed iframes; suppress repeat flood without looping
+    }
+    return true;
   };
-  window.addEventListener('online', reconnectFirestore);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      reconnectFirestore();
+
+  window.addEventListener('error', (event) => {
+    if (recoverFromFirestoreAssertion(event.error || event.message)) {
+      event.preventDefault();
+    }
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    if (recoverFromFirestoreAssertion(event.reason)) {
+      event.preventDefault();
     }
   });
 }
@@ -175,9 +201,13 @@ async function testConnection() {
     return;
   }
   try {
+    await auth.authStateReady();
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (isFirestoreConnectivityOrQuotaError(error)) {
+    if (
+      isFirestoreConnectivityOrQuotaError(error) ||
+      isFirestoreInternalAssertionError(error)
+    ) {
       // Operating in local/cached mode until network recovers
       return;
     }

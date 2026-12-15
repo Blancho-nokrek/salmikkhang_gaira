@@ -27,6 +27,7 @@ import {
   OperationType,
   handleFirestoreError,
   isFirestoreConnectivityOrQuotaError,
+  isFirestoreInternalAssertionError,
 } from '../lib/firebase';
 import { detectEmbeddedIframe } from '../lib/firebaseTransport';
 import { classifyGoogleAuthError } from '../lib/googleAuthFlow';
@@ -174,7 +175,7 @@ interface CommunityContextType {
   currentMember: Member | null;
   previewMemberId: string | null;
   isMemberSessionUnlocked: boolean;
-  loginAsMember: (memberOrEmail?: string, password?: string) => boolean | Promise<boolean>;
+  loginAsMember: () => boolean | Promise<boolean>;
   logoutMember: () => void;
   quickSwitchMember: (memberId: string) => void;
   resetPreviewMember: () => void;
@@ -184,13 +185,12 @@ interface CommunityContextType {
   isAdminSessionUnlocked: boolean;
   canViewAdminPanel: boolean;
   isPresidentViewOnly: boolean;
-  adminLogin: (password?: string) => boolean | Promise<boolean>;
+  adminLogin: () => boolean | Promise<boolean>;
   adminLogout: () => void;
   registerMemberByAdmin: (data: {
     name: string;
     email: string;
     phone: string;
-    password?: string;
     role: Member['role'];
     status?: Member['status'];
     village: string;
@@ -371,6 +371,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Firebase Auth State
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [authInitialized, setAuthInitialized] = useState<boolean>(false);
   const [authPopupPending, setAuthPopupPending] = useState<boolean>(false);
   const [authPopupBlockedInFrame, setAuthPopupBlockedInFrame] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -522,6 +523,10 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const handleListenerError = (error: unknown, op: OperationType, path: string) => {
+    if (isFirestoreInternalAssertionError(error)) {
+      console.warn(`Firestore SDK watch-stream reset needed (${path}):`, error instanceof Error ? error.message : String(error));
+      return;
+    }
     if (isFirestoreConnectivityOrQuotaError(error)) {
       console.warn(
         `Firestore listener running with cached/local data (${path}):`,
@@ -864,6 +869,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setPreviewMemberId(null);
         setCurrentMember(null);
         setAuthLoading(false);
+        setAuthInitialized(true);
         return;
       }
 
@@ -873,7 +879,12 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       setFirebaseUser(user);
 
-      const access = await verifyMemberDatabaseAccess(user);
+      let access: Awaited<ReturnType<typeof verifyMemberDatabaseAccess>>;
+      try {
+        access = await verifyMemberDatabaseAccess(user);
+      } catch {
+        access = { allowed: false, isAdmin: false, role: null, memberId: null, reason: 'offline' };
+      }
 
       setIsAdminLoggedIn(access.isAdmin);
       setGrantedRole(access.role);
@@ -886,6 +897,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       // Always unblock auth UI immediately; run background linking/seeding without stalling
       setAuthLoading(false);
+      setAuthInitialized(true);
 
       if (access.allowed) {
         void syncAuthenticatedUserWithDatabase(user, access);
@@ -934,7 +946,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // 1b. Real-time roleGrants & admins listeners so role updates take effect live without re-login
   useEffect(() => {
-    if (!verifiedUid || !verifiedEmail) return;
+    if (!authInitialized || !verifiedUid || !verifiedEmail) return;
 
     const emailLower = verifiedEmail;
     const isBootstrap = isBootstrapAdminEmail(emailLower);
@@ -943,8 +955,13 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     let grantActive = true;
     let latestGrantRole: Role | null = isBootstrap ? 'Admin' : null;
     let latestMemberId: string | null = null;
+    let grantResolved = false;
+    let adminResolved = isBootstrap;
 
     const applyLiveRoleState = () => {
+      // Wait for both initial snapshots so role flags never flicker false -> true and churn downstream listeners
+      if (!grantResolved || !adminResolved) return;
+
       if (isBootstrap) {
         setIsAdminLoggedIn(true);
         setGrantedRole(latestGrantRole || 'Admin');
@@ -969,6 +986,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const unsubGrant = onSnapshot(
       doc(db, 'roleGrants', emailLower),
       (snap) => {
+        grantResolved = true;
         if (snap.exists()) {
           const data = snap.data();
           grantExists = true;
@@ -984,6 +1002,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         applyLiveRoleState();
       },
       (err) => {
+        grantResolved = true;
         console.warn('Live roleGrant listener error:', err);
       }
     );
@@ -993,10 +1012,12 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       : onSnapshot(
           doc(db, 'admins', verifiedUid),
           (snap) => {
+            adminResolved = true;
             hasAdminDoc = snap.exists();
             applyLiveRoleState();
           },
           (err) => {
+            adminResolved = true;
             console.warn('Live admin listener error:', err);
           }
         );
@@ -1005,52 +1026,14 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubGrant();
       unsubAdmin();
     };
-  }, [verifiedUid, verifiedEmail]);
+  }, [authInitialized, verifiedUid, verifiedEmail]);
 
-  // 2. Public Firestore Listeners (stagger heavy image collections so the initial Watch handshake settles fast)
+  // 2. Public Firestore Listeners (attached cleanly once Auth has initialized to avoid mid-handshake credential stream resets)
   useEffect(() => {
+    if (!authInitialized) return;
+
     const unsubs: (() => void)[] = [];
-    let mediaListenersAttached = false;
     let disposed = false;
-
-    const attachMediaListeners = () => {
-      if (mediaListenersAttached || disposed) return;
-      mediaListenersAttached = true;
-
-      unsubs.push(
-        onSnapshot(
-          doc(db, 'settings', 'heroBackground'),
-          (snap) => {
-            setHeroBgAsset(snap.exists() ? (snap.data().dataUrl as string) : undefined);
-          },
-          (error) => handleListenerError(error, OperationType.GET, 'settings/heroBackground')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          doc(db, 'settings', 'siteBackground'),
-          (snap) => {
-            setSiteBgAsset(snap.exists() ? (snap.data().dataUrl as string) : undefined);
-          },
-          (error) => handleListenerError(error, OperationType.GET, 'settings/siteBackground')
-        )
-      );
-
-      unsubs.push(
-        onSnapshot(
-          query(collection(db, 'gallery'), where('visibility', '==', 'public')),
-          (snap) => {
-            const list = filterOutLegacyDemoItems('gallery', snap.docs.map(d => d.data() as GalleryItem));
-            list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-            setGallery(list);
-          },
-          (error) => handleListenerError(error, OperationType.LIST, 'gallery')
-        )
-      );
-    };
-
-    const mediaFallbackTimer = window.setTimeout(attachMediaListeners, 350);
 
     unsubs.push(
       onSnapshot(
@@ -1077,12 +1060,30 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               });
             }
           }
-          attachMediaListeners();
         },
         (error) => {
-          attachMediaListeners();
           handleListenerError(error, OperationType.GET, 'settings/main');
         }
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'settings', 'heroBackground'),
+        (snap) => {
+          setHeroBgAsset(snap.exists() ? (snap.data().dataUrl as string) : undefined);
+        },
+        (error) => handleListenerError(error, OperationType.GET, 'settings/heroBackground')
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'settings', 'siteBackground'),
+        (snap) => {
+          setSiteBgAsset(snap.exists() ? (snap.data().dataUrl as string) : undefined);
+        },
+        (error) => handleListenerError(error, OperationType.GET, 'settings/siteBackground')
       )
     );
 
@@ -1097,15 +1098,28 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
 
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'gallery'), where('visibility', '==', 'public')),
+        (snap) => {
+          const list = filterOutLegacyDemoItems('gallery', snap.docs.map(d => d.data() as GalleryItem));
+          list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          setGallery(list);
+        },
+        (error) => handleListenerError(error, OperationType.LIST, 'gallery')
+      )
+    );
+
     return () => {
       disposed = true;
-      window.clearTimeout(mediaFallbackTimer);
       unsubs.forEach(u => u());
     };
-  }, []);
+  }, [authInitialized]);
 
   // 3. News & Events Listeners (public-only for guests & unregistered users; full list only for verified database members)
   useEffect(() => {
+    if (!authInitialized) return;
+
     const newsQuery = isAuthorizedMember
       ? query(collection(db, 'news'), where('status', 'in', ['Published', 'Draft']))
       : query(collection(db, 'news'), where('visibility', '==', 'public'));
@@ -1138,11 +1152,11 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubNews();
       unsubEvents();
     };
-  }, [isAuthorizedMember]);
+  }, [authInitialized, isAuthorizedMember]);
 
   // 4. Member & Authenticated Listeners (only attached when user is a verified member in the database)
   useEffect(() => {
-    if (!isAuthorizedMember || !verifiedUid || !verifiedEmail) {
+    if (!authInitialized || !isAuthorizedMember || !verifiedUid || !verifiedEmail) {
       setMembers([]);
       setFunds([]);
       setDiscussions([]);
@@ -1154,16 +1168,39 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const uid = verifiedUid;
     const emailLower = verifiedEmail;
     const unsubs: (() => void)[] = [];
+    let disposed = false;
+    let membersHydrationSeq = 0;
+    let residentsHydrationSeq = 0;
     const memberPrivateCache = new Map<string, { email: string; phone: string }>();
     const residentPrivateCache = new Map<
       string,
       { guardianName: string; phone: string; nidOrBirthCert: string }
     >();
 
+    // Limit concurrent getDoc calls so private subdoc hydration does not flood Firestore's WatchStream with transient targets
+    const mapWithBoundedConcurrency = async <T, R>(
+      items: T[],
+      concurrency: number,
+      worker: (item: T) => Promise<R>
+    ): Promise<R[]> => {
+      const results = new Array<R>(items.length);
+      let nextIdx = 0;
+      const runWorker = async () => {
+        while (!disposed && nextIdx < items.length) {
+          const currentIdx = nextIdx++;
+          results[currentIdx] = await worker(items[currentIdx]);
+        }
+      };
+      const workerCount = Math.min(concurrency, Math.max(1, items.length));
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+      return results;
+    };
+
     unsubs.push(
       onSnapshot(
         query(collection(db, 'members'), where('status', 'in', ['Active', 'Inactive'])),
         async (snap) => {
+          const currentSeq = ++membersHydrationSeq;
           const changedMemberIds = new Set<string>();
           for (const change of snap.docChanges()) {
             if (change.type === 'removed') {
@@ -1184,51 +1221,51 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             })
           );
 
-          // Hydrate private contact info for Admin, President (view-only), or the member owner (cached across updates)
-          const hydrated = await Promise.all(
-            baseMembers.map(async (m) => {
-              const isOwner =
-                m.ownerUid === uid || (m.ownerEmail && m.ownerEmail.toLowerCase() === emailLower);
-              if (!canAuditAllMembers && !isOwner) return m;
+          // Hydrate private contact info with bounded concurrency for Admin, President (view-only), or the member owner
+          const hydrated = await mapWithBoundedConcurrency(baseMembers, 4, async (m) => {
+            if (disposed || currentSeq !== membersHydrationSeq) return m;
+            const isOwner =
+              m.ownerUid === uid || (m.ownerEmail && m.ownerEmail.toLowerCase() === emailLower);
+            if (!canAuditAllMembers && !isOwner) return m;
 
-              const cached = memberPrivateCache.get(m.id);
-              if (cached && !changedMemberIds.has(m.id)) {
+            const cached = memberPrivateCache.get(m.id);
+            if (cached && !changedMemberIds.has(m.id)) {
+              return {
+                ...m,
+                email: cached.email || m.email,
+                phone: cached.phone || '',
+              };
+            }
+
+            try {
+              const privSnap = await getDoc(doc(db, 'members', m.id, 'private', 'contact'));
+              if (privSnap.exists()) {
+                const pData = privSnap.data();
+                const entry = {
+                  email: (pData.email as string) || m.email || '',
+                  phone: (pData.phone as string) || '',
+                };
+                memberPrivateCache.set(m.id, entry);
+                return {
+                  ...m,
+                  email: entry.email || m.email,
+                  phone: entry.phone,
+                };
+              }
+              memberPrivateCache.set(m.id, { email: m.email || '', phone: '' });
+            } catch {
+              if (cached) {
                 return {
                   ...m,
                   email: cached.email || m.email,
                   phone: cached.phone || '',
                 };
               }
+            }
+            return m;
+          });
 
-              try {
-                const privSnap = await getDoc(doc(db, 'members', m.id, 'private', 'contact'));
-                if (privSnap.exists()) {
-                  const pData = privSnap.data();
-                  const entry = {
-                    email: (pData.email as string) || m.email || '',
-                    phone: (pData.phone as string) || '',
-                  };
-                  memberPrivateCache.set(m.id, entry);
-                  return {
-                    ...m,
-                    email: entry.email || m.email,
-                    phone: entry.phone,
-                  };
-                }
-                memberPrivateCache.set(m.id, { email: m.email || '', phone: '' });
-              } catch {
-                if (cached) {
-                  return {
-                    ...m,
-                    email: cached.email || m.email,
-                    phone: cached.phone || '',
-                  };
-                }
-              }
-              return m;
-            })
-          );
-
+          if (disposed || currentSeq !== membersHydrationSeq) return;
           hydrated.sort((a, b) => (a.memberNo || '').localeCompare(b.memberNo || ''));
           setMembers(hydrated);
         },
@@ -1243,9 +1280,15 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       let groupBRows: VillageResident[] = [];
       let groupAReady = false;
       let groupBReady = false;
+      const pendingDirtyIds = new Set<string>();
+      let residentFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
-      const hydrateAndPublishResidents = async (dirtyIds: Set<string>) => {
-        if (!groupAReady && !groupBReady) return;
+      const hydrateAndPublishResidents = async () => {
+        if (disposed || (!groupAReady && !groupBReady)) return;
+        const currentSeq = ++residentsHydrationSeq;
+        const dirtyIds = new Set(pendingDirtyIds);
+        pendingDirtyIds.clear();
+
         const combinedMap = new Map<string, VillageResident>();
         for (const r of [...groupARows, ...groupBRows]) {
           combinedMap.set(r.id, r);
@@ -1255,66 +1298,70 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           Array.from(combinedMap.values())
         );
 
-        const hydrated = await Promise.all(
-          baseResidents.map(async (r) => {
-            const cached = residentPrivateCache.get(r.id);
-            if (cached && !dirtyIds.has(r.id)) {
+        const hydrated = await mapWithBoundedConcurrency(baseResidents, 4, async (r) => {
+          if (disposed || currentSeq !== residentsHydrationSeq) return r;
+          const cached = residentPrivateCache.get(r.id);
+          if (cached && !dirtyIds.has(r.id)) {
+            return {
+              ...r,
+              guardianName: cached.guardianName,
+              phone: cached.phone,
+              nidOrBirthCert: cached.nidOrBirthCert,
+            };
+          }
+
+          try {
+            const privSnap = await getDoc(doc(db, 'villageResidents', r.id, 'private', 'info'));
+            if (privSnap.exists()) {
+              const p = privSnap.data();
+              const entry = {
+                guardianName: (p.guardianName as string) || '',
+                phone: (p.phone as string) || '',
+                nidOrBirthCert: (p.nidOrBirthCert as string) || '',
+              };
+              residentPrivateCache.set(r.id, entry);
               return {
                 ...r,
-                guardianName: cached.guardianName,
-                phone: cached.phone,
-                nidOrBirthCert: cached.nidOrBirthCert,
+                ...entry,
               };
             }
-
-            try {
-              const privSnap = await getDoc(doc(db, 'villageResidents', r.id, 'private', 'info'));
-              if (privSnap.exists()) {
-                const p = privSnap.data();
-                const entry = {
-                  guardianName: (p.guardianName as string) || '',
-                  phone: (p.phone as string) || '',
-                  nidOrBirthCert: (p.nidOrBirthCert as string) || '',
-                };
-                residentPrivateCache.set(r.id, entry);
-                return {
-                  ...r,
-                  ...entry,
-                };
-              }
-              residentPrivateCache.set(r.id, {
-                guardianName: '',
-                phone: '',
-                nidOrBirthCert: '',
-              });
-            } catch {
-              if (cached) {
-                return {
-                  ...r,
-                  ...cached,
-                };
-              }
+            residentPrivateCache.set(r.id, {
+              guardianName: '',
+              phone: '',
+              nidOrBirthCert: '',
+            });
+          } catch {
+            if (cached) {
+              return {
+                ...r,
+                ...cached,
+              };
             }
-            return r;
-          })
-        );
+          }
+          return r;
+        });
 
+        if (disposed || currentSeq !== residentsHydrationSeq) return;
         hydrated.sort((a, b) => (b.collectedDate || '').localeCompare(a.collectedDate || ''));
         setVillageResidents(hydrated);
       };
 
-      const collectDirtyIds = (snap: {
+      const scheduleResidentHydration = (snap: {
         docChanges: () => Array<{ type: string; doc: { id: string } }>;
-      }): Set<string> => {
-        const dirty = new Set<string>();
+      }) => {
         for (const change of snap.docChanges()) {
           if (change.type === 'removed') {
             residentPrivateCache.delete(change.doc.id);
+            pendingDirtyIds.delete(change.doc.id);
           } else {
-            dirty.add(change.doc.id);
+            pendingDirtyIds.add(change.doc.id);
           }
         }
-        return dirty;
+        if (residentFlushTimer) clearTimeout(residentFlushTimer);
+        residentFlushTimer = setTimeout(() => {
+          residentFlushTimer = null;
+          void hydrateAndPublishResidents();
+        }, 50);
       };
 
       const mapResidentSnapshot = (snap: { docs: Array<{ data: () => unknown }> }): VillageResident[] =>
@@ -1325,13 +1372,20 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           nidOrBirthCert: '',
         }));
 
+      unsubs.push(() => {
+        if (residentFlushTimer) {
+          clearTimeout(residentFlushTimer);
+          residentFlushTimer = null;
+        }
+      });
+
       unsubs.push(
         onSnapshot(
           query(collection(db, 'villageResidents'), where('aidStatus', 'in', residentGroupA)),
-          async (snap) => {
+          (snap) => {
             groupAReady = true;
             groupARows = mapResidentSnapshot(snap);
-            await hydrateAndPublishResidents(collectDirtyIds(snap));
+            scheduleResidentHydration(snap);
           },
           (error) => handleListenerError(error, OperationType.LIST, 'villageResidents')
         )
@@ -1340,10 +1394,10 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubs.push(
         onSnapshot(
           query(collection(db, 'villageResidents'), where('aidStatus', 'in', residentGroupB)),
-          async (snap) => {
+          (snap) => {
             groupBReady = true;
             groupBRows = mapResidentSnapshot(snap);
-            await hydrateAndPublishResidents(collectDirtyIds(snap));
+            scheduleResidentHydration(snap);
           },
           (error) => handleListenerError(error, OperationType.LIST, 'villageResidents')
         )
@@ -1399,12 +1453,15 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
 
-    return () => unsubs.forEach(u => u());
-  }, [isAuthorizedMember, verifiedUid, verifiedEmail, canAuditAllMembers, isCollector]);
+    return () => {
+      disposed = true;
+      unsubs.forEach(u => u());
+    };
+  }, [authInitialized, isAuthorizedMember, verifiedUid, verifiedEmail, canAuditAllMembers, isCollector]);
 
   // 5. Admin & President (View-Only) Listeners (Join Requests & Contact Inbox)
   useEffect(() => {
-    if (!canViewAdminInbox) {
+    if (!authInitialized || !canViewAdminInbox) {
       setJoinRequests([]);
       setMessages([]);
       return;
@@ -1434,7 +1491,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubRequests();
       unsubMessages();
     };
-  }, [canViewAdminInbox]);
+  }, [authInitialized, canViewAdminInbox]);
 
   // 6. Sync currentMember profile from signed-in Google user + live members list (and keep Admin preview live)
   useEffect(() => {
@@ -2211,7 +2268,6 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     name: string;
     email: string;
     phone: string;
-    password?: string;
     role: Member['role'];
     status?: Member['status'];
     village: string;

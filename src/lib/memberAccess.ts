@@ -22,7 +22,7 @@ export function resolvePortalAccessOutcome(
   access: PortalAccessCheckResult
 ): PortalAccessOutcome {
   if (targetPortal === 'admin') {
-    if (access.allowed && access.isAdmin) {
+    if (access.allowed && (access.isAdmin || access.role === 'President')) {
       return { unlocked: true, noticeStatus: null, shouldAutoCreateRequest: false };
     }
     if (access.reason === 'firestore_unavailable') {

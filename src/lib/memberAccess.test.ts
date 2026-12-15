@@ -94,6 +94,34 @@ describe('resolvePortalAccessOutcome', () => {
       shouldAutoCreateRequest: false,
     });
   });
+
+  it('unlocks active President for view-only access on admin portal', () => {
+    const outcome = resolvePortalAccessOutcome('admin', {
+      allowed: true,
+      isAdmin: false,
+      role: 'President',
+      reason: 'ok',
+    });
+    assert.deepEqual(outcome, {
+      unlocked: true,
+      noticeStatus: null,
+      shouldAutoCreateRequest: false,
+    });
+  });
+
+  it('declines inactive President on admin portal', () => {
+    const outcome = resolvePortalAccessOutcome('admin', {
+      allowed: false,
+      isAdmin: false,
+      role: 'President',
+      reason: 'inactive',
+    });
+    assert.deepEqual(outcome, {
+      unlocked: false,
+      noticeStatus: 'declined',
+      shouldAutoCreateRequest: false,
+    });
+  });
 });
 
 describe('validateJoinApplication', () => {

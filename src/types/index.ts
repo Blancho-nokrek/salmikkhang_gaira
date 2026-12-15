@@ -79,7 +79,6 @@ export interface Member {
   name: string;
   email: string;
   phone: string;
-  password?: string; // Member portal login password
   role: Role;
   status: MemberStatus;
   village: string;

@@ -58,13 +58,13 @@ service cloud.firestore {
       return isAdmin() || (hasRoleGrant() && memberRole() in ['Publicity Secretary', 'General Secretary', 'Joint Secretary']);
     }
     function isEventManager() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['Publicity Secretary', 'Sports & Cultural Secretary', 'Social Welfare Secretary', 'Organizing Secretary', 'General Secretary']);
+      return isAdmin() || (hasRoleGrant() && memberRole() in ['Vice President', 'General Secretary', 'Joint Secretary', 'Organizing Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary', 'Social Welfare Secretary']);
     }
     function isProjectManager() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['Youth Coordinator', 'Organizing Secretary', 'Social Welfare Secretary', 'Education & Library Secretary', 'General Secretary']);
+      return isAdmin() || (hasRoleGrant() && memberRole() in ['Vice President', 'General Secretary', 'Organizing Secretary', 'Social Welfare Secretary', 'Education & Library Secretary', 'Youth Coordinator']);
     }
     function isGalleryManager() {
-      return isAdmin() || (hasRoleGrant() && memberRole() in ['Publicity Secretary', 'Sports & Cultural Secretary', 'General Secretary']);
+      return isAdmin() || (hasRoleGrant() && memberRole() in ['General Secretary', 'Publicity Secretary', 'Sports & Cultural Secretary']);
     }
 
     // ───────── Entity Validation Helpers ─────────

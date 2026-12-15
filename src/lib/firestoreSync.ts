@@ -4,7 +4,6 @@ import {
   setDoc,
   deleteDoc,
   writeBatch,
-  collection,
 } from 'firebase/firestore';
 import {
   db,
@@ -825,8 +824,4 @@ export async function removeMemberRoleGrant(email?: string) {
   const emailKey = (email || '').trim().toLowerCase();
   if (!emailKey) return;
   await fsDelete(`roleGrants/${emailKey}`);
-}
-
-export function getPublicQuery(colName: string) {
-  return collection(db, colName);
 }
