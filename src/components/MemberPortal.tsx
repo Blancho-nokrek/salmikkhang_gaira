@@ -1302,15 +1302,17 @@ export const MemberPortal: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setPrintingNotice(item)}
-                      className="px-2.5 py-1 bg-purple-600/15 dark:bg-purple-500/20 hover:bg-purple-600/25 text-purple-800 dark:text-purple-200 border border-purple-400/30 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                      title={t('Print / Save A4 Official Notice PDF', 'A4 অফিসিয়াল নোটিশ PDF প্রিন্ট')}
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>{t('A4 PDF Print', 'A4 PDF প্রিন্ট')}</span>
-                    </button>
+                    {canManageNotices && (
+                      <button
+                        type="button"
+                        onClick={() => setPrintingNotice(item)}
+                        className="px-2.5 py-1 bg-purple-600/15 dark:bg-purple-500/20 hover:bg-purple-600/25 text-purple-800 dark:text-purple-200 border border-purple-400/30 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                        title={t('Print / Save A4 Official Notice PDF', 'A4 অফিসিয়াল নোটিশ PDF প্রিন্ট')}
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>{t('A4 PDF Print', 'A4 PDF প্রিন্ট')}</span>
+                      </button>
+                    )}
                     {item.pdfAttachment && (
                       <span className="text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1">
                         <FileText className="w-4 h-4 shrink-0" />
@@ -2362,7 +2364,9 @@ export const MemberPortal: React.FC = () => {
         </div>
       )}
 
-      <NoticePrintModal notice={printingNotice} onClose={() => setPrintingNotice(null)} />
+      {canManageNotices && (
+        <NoticePrintModal notice={printingNotice} onClose={() => setPrintingNotice(null)} />
+      )}
 
     </div>
   );

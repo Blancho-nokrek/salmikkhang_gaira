@@ -73,6 +73,7 @@ export const EventRecordsManager: React.FC<EventRecordsManagerProps> = ({
     isAdminLoggedIn,
     isPresidentViewOnly,
     canManageEventRecordsPermission,
+    canManageNoticesPermission,
     addEventRecord,
     updateEventRecord,
     deleteEventRecord,
@@ -80,6 +81,7 @@ export const EventRecordsManager: React.FC<EventRecordsManagerProps> = ({
 
   const canManage = !readOnly && (isAdmin || canManageEventRecordsPermission());
   const canViewAll = canManage || isPresidentViewOnly || (isAdmin && !readOnly);
+  const canPrintNotice = isAdmin || canManage || canManageNoticesPermission();
 
   // Filters & UI state
   const [searchQuery, setSearchQuery] = useState('');
@@ -368,6 +370,7 @@ export const EventRecordsManager: React.FC<EventRecordsManagerProps> = ({
   };
 
   const openArchivedNoticePrint = (rec: EventRecord) => {
+    if (!canPrintNotice) return;
     setPrintingNotice({
       id: rec.id,
       refNo: rec.recordNo,
@@ -644,15 +647,17 @@ export const EventRecordsManager: React.FC<EventRecordsManagerProps> = ({
 
                     {/* Right Action Controls */}
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openArchivedNoticePrint(rec)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 text-purple-800 dark:text-purple-200 border border-purple-400/30 text-xs font-bold transition-colors"
-                        title={t('Print A4 Official Notice PDF', 'A4 অফিসিয়াল নোটিশ PDF প্রিন্ট')}
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>{t('A4 PDF', 'A4 PDF')}</span>
-                      </button>
+                      {canPrintNotice && (
+                        <button
+                          type="button"
+                          onClick={() => openArchivedNoticePrint(rec)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 text-purple-800 dark:text-purple-200 border border-purple-400/30 text-xs font-bold transition-colors"
+                          title={t('Print A4 Official Notice PDF', 'A4 অফিসিয়াল নোটিশ PDF প্রিন্ট')}
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>{t('A4 PDF', 'A4 PDF')}</span>
+                        </button>
+                      )}
 
                       {canManage && (
                         <>
@@ -747,14 +752,16 @@ export const EventRecordsManager: React.FC<EventRecordsManagerProps> = ({
                               )}
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => openArchivedNoticePrint(rec)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shadow-sm hover:opacity-95"
-                          >
-                            <Printer className="w-3 h-3" />
-                            <span>{t('Print A4 PDF', 'A4 PDF প্রিন্ট')}</span>
-                          </button>
+                          {canPrintNotice && (
+                            <button
+                              type="button"
+                              onClick={() => openArchivedNoticePrint(rec)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shadow-sm hover:opacity-95"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>{t('Print A4 PDF', 'A4 PDF প্রিন্ট')}</span>
+                            </button>
+                          )}
                         </div>
                         {(rec.noticeTitle || rec.noticeTitleBn) && (
                           <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
@@ -1265,7 +1272,9 @@ export const EventRecordsManager: React.FC<EventRecordsManagerProps> = ({
         )}
 
       {/* A4 Notice Print Modal */}
-      <NoticePrintModal notice={printingNotice} onClose={() => setPrintingNotice(null)} />
+      {canPrintNotice && (
+        <NoticePrintModal notice={printingNotice} onClose={() => setPrintingNotice(null)} />
+      )}
 
       {/* Hidden Admin indicator reference to keep strict unused check clean */}
       {isAdminLoggedIn && null}

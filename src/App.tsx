@@ -62,6 +62,33 @@ const MainApp: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [preloadPortals]);
 
+  // Block printing only on the public website home page (details remain viewable; Admin & authorized roles print from their portals)
+  useEffect(() => {
+    const isPublicHome = currentView === 'website';
+    document.body.classList.toggle('website-home-no-print', isPublicHome);
+    if (!isPublicHome) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        e.stopPropagation();
+        showToast(
+          t(
+            'Printing is disabled on the public home page. Admin or authorized members can print from the portal.',
+            'পাবলিক হোম পেজে প্রিন্ট বন্ধ রয়েছে। অ্যাডমিন অথবা দায়িত্বপ্রাপ্ত সদস্য পোর্টাল থেকে প্রিন্ট করতে পারবেন।'
+          ),
+          'warning'
+        );
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.body.classList.remove('website-home-no-print');
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [currentView, showToast, t]);
+
   const handleDownloadClick = async () => {
     if (isInstallable) {
       const outcome = await install();

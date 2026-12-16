@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useCommunity } from '../context/CommunityContext';
-import { X, Search, Download, ExternalLink, Shield, AlertTriangle, Clock, Printer } from 'lucide-react';
+import { X, Search, Download, ExternalLink, Shield, AlertTriangle, Clock } from 'lucide-react';
 import { safeLower, validateJoinApplication } from '../lib/memberAccess';
-import { NoticePrintModal } from './NoticePrintModal';
-import type { NewsItem } from '../types';
 import logoImg from '../assets/images/logo.png';
 
 interface ModalsProps {
@@ -57,7 +55,6 @@ export const Modals: React.FC<ModalsProps> = ({
 
   // Join form state
   const [joinName, setJoinName] = useState('');
-  const [printingNotice, setPrintingNotice] = useState<NewsItem | null>(null);
   const [joinEmail, setJoinEmail] = useState('');
   const [joinPhone, setJoinPhone] = useState('');
   const [joinVillage, setJoinVillage] = useState('Gaira');
@@ -746,15 +743,7 @@ export const Modals: React.FC<ModalsProps> = ({
               </p>
             </div>
 
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setPrintingNotice(selectedNews)}
-                className="px-4 py-2.5 bg-purple-600/15 dark:bg-purple-500/20 hover:bg-purple-600/25 text-purple-900 dark:text-purple-200 border border-purple-400/35 font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                <span>{t('Print / Save A4 Official PDF', 'অফিসিয়াল A4 PDF প্রিন্ট')}</span>
-              </button>
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
               <button
                 onClick={onCloseNews}
                 className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-xl"
@@ -970,7 +959,6 @@ export const Modals: React.FC<ModalsProps> = ({
           </div>
         </div>
       )}
-      <NoticePrintModal notice={printingNotice} onClose={() => setPrintingNotice(null)} />
     </>
   );
 };
