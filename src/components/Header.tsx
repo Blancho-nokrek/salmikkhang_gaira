@@ -14,7 +14,10 @@ import {
   Moon,
   Monitor,
   LogIn,
-  ExternalLink
+  ExternalLink,
+  Bell,
+  BellRing,
+  CheckCheck
 } from 'lucide-react';
 import { Theme } from '../types';
 import logoImg from '../assets/images/logo.png';
@@ -54,7 +57,13 @@ export const Header: React.FC<HeaderProps> = ({
     news,
     events,
     projects,
-    members
+    members,
+    notifications,
+    markNotificationAsRead,
+    deviceAlertsEnabled,
+    deviceNotificationPermission,
+    enableDeviceAlerts,
+    disableDeviceAlerts
   } = useCommunity();
 
   const isMemberUnlocked = Boolean(isMemberSessionUnlocked && currentMember);
@@ -63,6 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [communityDropdownOpen, setCommunityDropdownOpen] = useState(false);
   const [themeDropdownOpen, setThemeDropdownOpen] = useState(false);
+  const [notificationDropdownOpen, setNotificationDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -73,6 +83,14 @@ export const Header: React.FC<HeaderProps> = ({
   const manualScrollLockUntilRef = useRef<number>(0);
 
   const pendingRequestsCount = joinRequests.filter(r => r.status === 'Pending').length;
+  const isDeviceAlertsActive = deviceAlertsEnabled && deviceNotificationPermission === 'granted';
+  const unreadNotifsCount = (isMemberUnlocked || isAdminUnlocked)
+    ? notifications.filter(n => !n.read).length
+    : 0;
+  const publicLatestNotices = useMemo(
+    () => news.filter(n => n.visibility !== 'members_only').slice(0, 5),
+    [news]
+  );
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -80,6 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
         setSearchFocused(false);
         setThemeDropdownOpen(false);
         setCommunityDropdownOpen(false);
+        setNotificationDropdownOpen(false);
       }
     };
     const handleKey = (e: KeyboardEvent) => {
@@ -88,6 +107,7 @@ export const Header: React.FC<HeaderProps> = ({
         setMobileSearchOpen(false);
         setThemeDropdownOpen(false);
         setCommunityDropdownOpen(false);
+        setNotificationDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -518,7 +538,11 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Theme Switcher (Dark, Light, System) - shown on sm+ (mobile has it inside hamburger menu) */}
             <div className="relative hidden sm:block">
               <button
-                onClick={() => setThemeDropdownOpen(!themeDropdownOpen)}
+                onClick={() => {
+                  setThemeDropdownOpen(!themeDropdownOpen);
+                  setNotificationDropdownOpen(false);
+                  setCommunityDropdownOpen(false);
+                }}
                 className="p-2 text-slate-900 dark:text-slate-300 hover:text-emerald-900 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors flex items-center gap-1"
                 title={`${t('Theme: ', 'থিম: ')}${theme}`}
                 aria-label="Change theme"
@@ -569,6 +593,8 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => {
                   onPreloadPortals?.();
                   setCommunityDropdownOpen(!communityDropdownOpen);
+                  setNotificationDropdownOpen(false);
+                  setThemeDropdownOpen(false);
                 }}
                 className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                   currentView !== 'website'
@@ -710,11 +736,212 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
+            {/* Top-Right Notification Bell & Background Alerts Toggle */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationDropdownOpen(prev => !prev);
+                  setThemeDropdownOpen(false);
+                  setCommunityDropdownOpen(false);
+                  setMobileMenuOpen(false);
+                  setMobileSearchOpen(false);
+                }}
+                className={`relative p-2 rounded-lg border transition-colors flex items-center justify-center cursor-pointer ${
+                  notificationDropdownOpen
+                    ? 'bg-emerald-700 text-white border-emerald-600 shadow-xs'
+                    : isDeviceAlertsActive
+                    ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                    : 'text-slate-900 dark:text-slate-200 hover:text-emerald-900 dark:hover:text-emerald-300 bg-white/80 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700'
+                }`}
+                title={
+                  isDeviceAlertsActive
+                    ? t('Notifications · Phone Alerts Active', 'নোটিফিকেশন · ফোন অ্যালার্ট চালু আছে')
+                    : t('Notifications & Enable Alerts', 'নোটিফিকেশন ও অ্যালার্ট চালু করুন')
+                }
+                aria-label={t('Notifications & Alerts', 'নোটিফিকেশন ও অ্যালার্ট')}
+                aria-expanded={notificationDropdownOpen}
+              >
+                {isDeviceAlertsActive ? (
+                  <BellRing className="w-4 h-4" />
+                ) : (
+                  <Bell className="w-4 h-4" />
+                )}
+                {unreadNotifsCount > 0 ? (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                    {unreadNotifsCount > 9 ? '9+' : unreadNotifsCount}
+                  </span>
+                ) : isDeviceAlertsActive ? (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-[#062820]" />
+                ) : null}
+              </button>
+
+              {notificationDropdownOpen && (
+                <div className="fixed sm:absolute top-16 sm:top-full right-3 left-3 sm:left-auto sm:right-0 sm:mt-2 sm:w-96 max-h-[calc(100dvh-5rem)] flex flex-col bg-white/95 dark:bg-[#071c17]/95 backdrop-blur-md rounded-2xl shadow-[0_20px_48px_0_rgba(0,0,0,0.45)] border border-emerald-200/70 dark:border-emerald-500/25 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  {/* Popover Header */}
+                  <div className="px-4 py-3 bg-gradient-to-r from-emerald-950 via-emerald-900 to-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/25 border border-emerald-300/30 flex items-center justify-center shrink-0">
+                        <BellRing className="w-3.5 h-3.5 text-emerald-300" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold truncate">
+                          {t('Notifications & Alerts', 'নোটিফিকেশন ও অ্যালার্ট')}
+                        </div>
+                        <div className="text-[10px] text-emerald-200/80">
+                          {isDeviceAlertsActive
+                            ? t('Phone Background Alerts Active', 'ফোন ব্যাকগ্রাউন্ড নোটিফিকেশন চালু আছে')
+                            : t('Enable instant notice & event alerts', 'নতুন নোটিশ ও অনুষ্ঠানের তাৎক্ষণিক অ্যালার্ট')}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNotificationDropdownOpen(false)}
+                      className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-100 transition-colors cursor-pointer"
+                      aria-label={t('Close', 'বন্ধ করুন')}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Enable / Active Phone Background Alerts Section */}
+                  <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/45 border-b border-emerald-200/60 dark:border-emerald-500/20 space-y-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isDeviceAlertsActive) {
+                          disableDeviceAlerts();
+                        } else {
+                          void enableDeviceAlerts();
+                        }
+                      }}
+                      className={`w-full py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer border shadow-xs ${
+                        isDeviceAlertsActive
+                          ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-950 dark:text-emerald-100 border-emerald-400/70 dark:border-emerald-500/50 hover:bg-emerald-200/70 dark:hover:bg-emerald-900'
+                          : 'bg-emerald-700 hover:bg-emerald-800 text-white border-transparent'
+                      }`}
+                    >
+                      <BellRing className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {isDeviceAlertsActive
+                          ? t('Phone Background Alerts Active (Tap to Pause)', 'ফোন নোটিফিকেশন চালু আছে (বন্ধ করতে ট্যাপ করুন)')
+                          : t('Enable Phone Background Alerts', 'ফোন ব্যাকগ্রাউন্ড নোটিফিকেশন চালু করুন')}
+                      </span>
+                    </button>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 text-center leading-snug">
+                      {isDeviceAlertsActive
+                        ? t(
+                            'You will receive live alerts whenever a new notice or event is posted.',
+                            'নতুন নোটিশ বা অনুষ্ঠান প্রকাশ হলেই সাথে সাথে নোটিফিকেশন পাবেন।'
+                          )
+                        : t(
+                            'Turn on to receive phone & browser alerts for new community updates.',
+                            'নতুন আপডেট ও নোটিশের তাৎক্ষণিক অ্যালার্ট পেতে চালু করুন।'
+                          )}
+                    </p>
+                  </div>
+
+                  {/* Recent Notifications / Public Notices List */}
+                  <div className="flex-1 overflow-y-auto p-3 space-y-2 max-h-72">
+                    {(isMemberUnlocked || isAdminUnlocked) ? (
+                      <>
+                        <div className="flex items-center justify-between px-1 pb-0.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            {t('Recent Updates', 'সাম্প্রতিক নোটিফিকেশন')}
+                          </span>
+                          {unreadNotifsCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                notifications.filter(n => !n.read).forEach(n => markNotificationAsRead(n.id));
+                              }}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                            >
+                              <CheckCheck className="w-3 h-3" />
+                              <span>{t('Mark all read', 'সব পঠিত')}</span>
+                            </button>
+                          )}
+                        </div>
+                        {notifications.length === 0 ? (
+                          <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                            {t('No new notifications yet.', 'এখনও কোনো নতুন নোটিফিকেশন নেই।')}
+                          </div>
+                        ) : (
+                          notifications.slice(0, 6).map(n => (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => {
+                                if (!n.read) markNotificationAsRead(n.id);
+                                setNotificationDropdownOpen(false);
+                                setCurrentView('member');
+                              }}
+                              className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                                !n.read
+                                  ? 'bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-300/70 dark:border-emerald-700/60'
+                                  : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-800 hover:bg-emerald-50/50 dark:hover:bg-slate-800/80'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5">
+                                {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />}
+                                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                  {t(n.title, n.titleBn)}
+                                </div>
+                              </div>
+                              <div className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5">
+                                {t(n.message, n.messageBn)}
+                              </div>
+                              <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">{n.date}</div>
+                            </button>
+                          ))
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div className="px-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          {t('Latest Public Notices', 'সর্বশেষ পাবলিক নোটিশ')}
+                        </div>
+                        {publicLatestNotices.length === 0 ? (
+                          <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                            {t('No public notices yet.', 'কোনো পাবলিক নোটিশ নেই।')}
+                          </div>
+                        ) : (
+                          publicLatestNotices.map(item => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setNotificationDropdownOpen(false);
+                                handleSelectNewsResult(item.id);
+                              }}
+                              className="w-full text-left p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                            >
+                              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                {t(item.title, item.titleBn)}
+                              </div>
+                              <div className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5">
+                                {t(item.summary || item.content, item.summaryBn || item.contentBn)}
+                              </div>
+                              <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
+                                {item.date} · {t(item.category, item.categoryBn)}
+                              </div>
+                            </button>
+                          ))
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Mobile / Tablet menu trigger (visible below xl so window resizing never clips nav) */}
             <button
               onClick={() => {
                 setMobileMenuOpen(!mobileMenuOpen);
                 setMobileSearchOpen(false);
+                setNotificationDropdownOpen(false);
               }}
               className="xl:hidden relative p-2 text-slate-900 dark:text-slate-300 hover:text-emerald-900 dark:hover:text-emerald-400 rounded-lg"
               aria-label="Toggle navigation menu"

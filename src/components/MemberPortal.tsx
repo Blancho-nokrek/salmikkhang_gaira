@@ -896,6 +896,32 @@ export const MemberPortal: React.FC = () => {
               </button>
             </div>
 
+            {/* Enable / Pause Phone Background Alerts Control inside Tray */}
+            <div className="px-4 py-3 bg-emerald-50/75 dark:bg-emerald-950/35 border-b border-emerald-200/70 dark:border-emerald-500/20 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (deviceAlertsEnabled && deviceNotificationPermission === 'granted') {
+                    disableDeviceAlerts();
+                  } else {
+                    void enableDeviceAlerts();
+                  }
+                }}
+                className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer border ${
+                  deviceAlertsEnabled && deviceNotificationPermission === 'granted'
+                    ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-950 dark:text-emerald-100 border-emerald-400/60 dark:border-emerald-500/40'
+                    : 'bg-emerald-700 hover:bg-emerald-800 text-white border-transparent'
+                }`}
+              >
+                <Bell className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {deviceAlertsEnabled && deviceNotificationPermission === 'granted'
+                    ? t('Phone Background Alerts Active (Tap to Pause)', 'ফোন ব্যাকগ্রাউন্ড নোটিফিকেশন চালু আছে')
+                    : t('Enable Phone Background Alerts', 'ফোন ব্যাকগ্রাউন্ড নোটিফিকেশন চালু করুন')}
+                </span>
+              </button>
+            </div>
+
             {/* Quick Action Bar */}
             {notifications.length > 0 && (
               <div className="px-4 py-2.5 bg-purple-50/70 dark:bg-slate-900/90 border-b border-purple-200/60 dark:border-purple-500/20 flex items-center justify-between gap-2 text-[11px] shrink-0">
