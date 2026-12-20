@@ -780,10 +780,12 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="fixed sm:absolute top-16 sm:top-full right-3 left-3 sm:left-auto sm:right-0 sm:mt-2 sm:w-96 max-h-[calc(100dvh-5rem)] flex flex-col bg-white/95 dark:bg-[#071c17]/95 backdrop-blur-md rounded-2xl shadow-[0_20px_48px_0_rgba(0,0,0,0.45)] border border-emerald-200/70 dark:border-emerald-500/25 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                   {/* Popover Header */}
                   <div className="px-4 py-3 bg-gradient-to-r from-emerald-950 via-emerald-900 to-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-500/25 border border-emerald-300/30 flex items-center justify-center shrink-0">
-                        <BellRing className="w-3.5 h-3.5 text-emerald-300" />
-                      </div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={logoImg}
+                        alt="Salmikkhang Logo"
+                        className="w-8 h-8 rounded-full object-contain bg-emerald-950/90 p-0.5 ring-1 ring-emerald-300/40 shrink-0"
+                      />
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold truncate">
                           {t('Notifications & Alerts', 'নোটিফিকেশন ও অ্যালার্ট')}
@@ -877,22 +879,29 @@ export const Header: React.FC<HeaderProps> = ({
                                 setNotificationDropdownOpen(false);
                                 setCurrentView('member');
                               }}
-                              className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                              className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-start gap-2.5 ${
                                 !n.read
                                   ? 'bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-300/70 dark:border-emerald-700/60'
                                   : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-800 hover:bg-emerald-50/50 dark:hover:bg-slate-800/80'
                               }`}
                             >
-                              <div className="flex items-center gap-1.5">
-                                {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />}
-                                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                                  {t(n.title, n.titleBn)}
+                              <img
+                                src={logoImg}
+                                alt="Salmikkhang"
+                                className="w-8 h-8 rounded-full object-contain bg-emerald-950/10 dark:bg-emerald-950/80 p-0.5 ring-1 ring-emerald-500/25 shrink-0 mt-0.5"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />}
+                                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                                    {t(n.title, n.titleBn)}
+                                  </div>
                                 </div>
+                                <div className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5">
+                                  {t(n.message, n.messageBn)}
+                                </div>
+                                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">{n.date}</div>
                               </div>
-                              <div className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5">
-                                {t(n.message, n.messageBn)}
-                              </div>
-                              <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">{n.date}</div>
                             </button>
                           ))
                         )}
@@ -915,16 +924,23 @@ export const Header: React.FC<HeaderProps> = ({
                                 setNotificationDropdownOpen(false);
                                 handleSelectNewsResult(item.id);
                               }}
-                              className="w-full text-left p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
+                              className="w-full text-left p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer flex items-start gap-2.5"
                             >
-                              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
-                                {t(item.title, item.titleBn)}
-                              </div>
-                              <div className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5">
-                                {t(item.summary || item.content, item.summaryBn || item.contentBn)}
-                              </div>
-                              <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
-                                {item.date} · {t(item.category, item.categoryBn)}
+                              <img
+                                src={logoImg}
+                                alt="Salmikkhang"
+                                className="w-8 h-8 rounded-full object-contain bg-emerald-950/10 dark:bg-emerald-950/80 p-0.5 ring-1 ring-emerald-500/25 shrink-0 mt-0.5"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                  {t(item.title, item.titleBn)}
+                                </div>
+                                <div className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 mt-0.5">
+                                  {t(item.summary || item.content, item.summaryBn || item.contentBn)}
+                                </div>
+                                <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
+                                  {item.date} · {t(item.category, item.categoryBn)}
+                                </div>
                               </div>
                             </button>
                           ))

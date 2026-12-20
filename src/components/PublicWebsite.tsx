@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useCommunity } from '../context/CommunityContext';
 import { GALLERY_CATEGORIES } from '../data/galleryCategories';
+import { isNoticeItem } from '../data/newsCategories';
 import { parseLocalIsoDate } from '../lib/memberAccess';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 import {
@@ -30,6 +31,7 @@ import {
   Newspaper,
   Layers,
   Images,
+  Megaphone,
 } from 'lucide-react';
 
 // Logo image
@@ -99,6 +101,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
     [news]
   );
 
+  const publicNotices = useMemo(
+    () => publicNews.filter(item => isNoticeItem(item)),
+    [publicNews]
+  );
+
+  const publicNewsStories = useMemo(
+    () => publicNews.filter(item => !isNoticeItem(item)),
+    [publicNews]
+  );
+
   const galleryCategories = useMemo(() => {
     const base = [
       { value: 'All', labelEn: 'All', labelBn: 'সবগুলো' },
@@ -144,7 +156,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
   const websiteRef = useRef<HTMLDivElement>(null);
   useScrollReveal(
     websiteRef,
-    `${publicEvents.length}-${publicNews.length}-${projects.length}-${filteredGallery.length}`
+    `${publicEvents.length}-${publicNotices.length}-${publicNewsStories.length}-${projects.length}-${filteredGallery.length}`
   );
 
   return (
@@ -267,13 +279,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               descBn: 'আসন্ন আয়োজন',
             },
             {
-              id: 'news',
-              Icon: Newspaper,
+              id: 'notices',
+              Icon: Megaphone,
               badgeClass: 'bg-gradient-to-br from-amber-500/20 to-orange-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 group-hover:from-amber-500 group-hover:to-orange-500 group-hover:text-white',
-              labelEn: 'News',
-              labelBn: 'সংবাদ',
-              descEn: 'Notices & updates',
-              descBn: 'নোটিশ ও খবর',
+              labelEn: 'Notice',
+              labelBn: 'নোটিশ',
+              descEn: 'Official circulars',
+              descBn: 'অফিসিয়াল পরিপত্র',
             },
             {
               id: 'projects',
@@ -334,9 +346,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
       <section id="about" className="py-12 sm:py-16 lg:py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div
           data-reveal="true"
-          className="glass-card group bg-white/85 dark:bg-slate-900 text-slate-950 dark:text-white rounded-3xl p-5 sm:p-8 lg:p-12 shadow-xl border border-white/50 dark:border-slate-800 relative overflow-hidden"
+          className="glass-surface bg-white/85 dark:bg-slate-900 text-slate-950 dark:text-white rounded-3xl p-5 sm:p-8 lg:p-12 shadow-xl border border-white/50 dark:border-slate-800 relative overflow-hidden"
         >
-          <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
           <div className="grid lg:grid-cols-12 gap-8 items-center">
             
             <div className="lg:col-span-5 space-y-4">
@@ -369,13 +380,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               <div
                 data-reveal="true"
                 style={{ '--reveal-delay': '60ms' } as React.CSSProperties}
-                className="group relative overflow-hidden bg-white/75 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-500/35"
+                className="group relative overflow-hidden bg-white/80 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-emerald-500/45"
               >
                 <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
                 <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-800 flex items-center justify-center text-emerald-900 dark:text-emerald-200 transition-transform duration-300 group-hover:scale-110">
                   <BookOpen className="w-4 h-4" />
                 </div>
-                <h3 className="font-bold text-base text-slate-950 dark:text-white">
+                <h3 className="font-bold text-base text-slate-950 dark:text-white group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
                   {t('Education & Tutoring', 'শিক্ষা ও দক্ষতা উন্নয়ন')}
                 </h3>
                 <p className="text-xs text-slate-900 dark:text-slate-300 leading-relaxed">
@@ -389,13 +400,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               <div
                 data-reveal="true"
                 style={{ '--reveal-delay': '135ms' } as React.CSSProperties}
-                className="group relative overflow-hidden bg-white/75 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-500/35"
+                className="group relative overflow-hidden bg-white/80 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-emerald-500/45"
               >
                 <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
                 <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-800 flex items-center justify-center text-emerald-900 dark:text-emerald-200 transition-transform duration-300 group-hover:scale-110">
                   <TreePine className="w-4 h-4" />
                 </div>
-                <h3 className="font-bold text-base text-slate-950 dark:text-white">
+                <h3 className="font-bold text-base text-slate-950 dark:text-white group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
                   {t('Environmental Stewardship', 'সবুজ পরিবেশ ও বৃক্ষরোপণ')}
                 </h3>
                 <p className="text-xs text-slate-900 dark:text-slate-300 leading-relaxed">
@@ -409,13 +420,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               <div
                 data-reveal="true"
                 style={{ '--reveal-delay': '210ms' } as React.CSSProperties}
-                className="group relative overflow-hidden bg-white/75 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-500/35"
+                className="group relative overflow-hidden bg-white/80 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-emerald-500/45"
               >
                 <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
                 <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-800 flex items-center justify-center text-emerald-900 dark:text-emerald-200 transition-transform duration-300 group-hover:scale-110">
                   <HeartHandshake className="w-4 h-4" />
                 </div>
-                <h3 className="font-bold text-base text-slate-950 dark:text-white">
+                <h3 className="font-bold text-base text-slate-950 dark:text-white group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
                   {t('Social Care & Health', 'সামাজিক সেবা ও রক্তদান')}
                 </h3>
                 <p className="text-xs text-slate-900 dark:text-slate-300 leading-relaxed">
@@ -429,13 +440,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               <div
                 data-reveal="true"
                 style={{ '--reveal-delay': '285ms' } as React.CSSProperties}
-                className="group relative overflow-hidden bg-white/75 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-500/35"
+                className="group relative overflow-hidden bg-white/80 dark:bg-slate-800/80 border border-emerald-900/10 dark:border-slate-700 p-5 rounded-2xl space-y-2 shadow-xs transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-emerald-500/45"
               >
                 <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
                 <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-800 flex items-center justify-center text-emerald-900 dark:text-emerald-200 transition-transform duration-300 group-hover:scale-110">
                   <Award className="w-4 h-4" />
                 </div>
-                <h3 className="font-bold text-base text-slate-950 dark:text-white">
+                <h3 className="font-bold text-base text-slate-950 dark:text-white group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors">
                   {t('Sports & Achik Heritage', 'খেলাধুলা ও ঐতিহ্য')}
                 </h3>
                 <p className="text-xs text-slate-900 dark:text-slate-300 leading-relaxed">
@@ -577,28 +588,35 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
             </div>
           </div>
 
-          {/* Right Column: News & Announcements */}
-          <div id="news" className="lg:col-span-5 space-y-5 sm:space-y-6 min-w-0">
+          {/* Right Column: Official Notice Board (Separated from News Stories) */}
+          <div id="notices" className="lg:col-span-5 space-y-5 sm:space-y-6 min-w-0 scroll-mt-24">
             <div
               data-reveal="true"
-              className="flex items-center justify-between pb-3 border-b border-emerald-900/15 dark:border-slate-800"
+              className="flex flex-wrap items-end justify-between gap-2 pb-3 border-b border-amber-900/15 dark:border-slate-800"
             >
               <div>
-                <span className="text-xs font-bold text-emerald-950 dark:text-emerald-400 uppercase tracking-wider block">
-                  {t('BULLETIN & STORIES', 'নোটিশ ও খবর')}
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-400 uppercase tracking-wider">
+                  <Megaphone className="w-3.5 h-3.5" />
+                  <span>{t('OFFICIAL CIRCULARS', 'অফিসিয়াল পরিপত্র ও ঘোষণা')}</span>
                 </span>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-slate-100 mt-0.5">
-                  {t('Latest Community News', 'সাম্প্রতিক খবর ও নোটিশ')}
+                  {t('Official Notice Board', 'অফিসিয়াল নোটিশ বোর্ড')}
                 </h2>
               </div>
+              <a
+                href="#news"
+                className="text-xs font-bold text-emerald-900 dark:text-emerald-400 hover:underline"
+              >
+                {t('Community News →', 'সংবাদ দেখুন →')}
+              </a>
             </div>
 
-            <div className="space-y-4">
-              {publicNews.length === 0 ? (
-                <div className="glass-card rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs text-slate-700 dark:text-slate-400">
-                  {t('No public notices or news published yet.', 'এখনো কোনো প্রকাশ্য খবর বা নোটিশ যুক্ত হয়নি।')}
+            <div className="space-y-3.5">
+              {publicNotices.length === 0 ? (
+                <div className="glass-surface rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs text-slate-700 dark:text-slate-400">
+                  {t('No official public notices published yet.', 'এখনো কোনো অফিসিয়াল পাবলিক নোটিশ যুক্ত হয়নি।')}
                 </div>
-              ) : publicNews.map((item, idx) => (
+              ) : publicNotices.map((item, idx) => (
                 <article
                   key={item.id}
                   data-reveal="true"
@@ -612,33 +630,25 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                       onSelectNews(item.id);
                     }
                   }}
-                  className="glass-card relative overflow-hidden border border-white/40 dark:border-white/10 rounded-3xl p-3.5 sm:p-4 hover:border-emerald-500/40 shadow-lg transition-[transform,border-color,box-shadow] cursor-pointer group focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="glass-card relative overflow-hidden border border-amber-500/25 dark:border-amber-400/20 rounded-3xl p-3.5 sm:p-4 hover:border-amber-500/50 shadow-lg transition-[transform,border-color,box-shadow] cursor-pointer group focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
-                  <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
-                  <div className="flex items-start gap-3 sm:gap-4">
-                    {item.image ? (
-                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shrink-0 bg-slate-100 dark:bg-slate-800">
-                        <img
-                          src={item.image}
-                          alt={item.title}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-500 ease-out"
-                        />
-                      </div>
-                    ) : (
-                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-emerald-50 dark:bg-slate-800 p-1.5 flex items-center justify-center shrink-0">
-                        <img src={logoImg} alt="Salmikkhang Logo" loading="lazy" decoding="async" className="w-full h-full object-contain rounded-lg group-hover:scale-105 transition-transform duration-300" />
-                      </div>
-                    )}
+                  <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-amber-500 to-emerald-500" />
+                  <div className="flex items-start gap-3 sm:gap-3.5">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300/60 dark:border-amber-700/50 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105">
+                      {item.pdfAttachment ? (
+                        <FileText className="w-6 h-6" />
+                      ) : (
+                        <Megaphone className="w-5 h-5" />
+                      )}
+                    </div>
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-bold px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-950 dark:text-slate-300 rounded">
+                          <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300/50 dark:border-amber-800 rounded">
                             {t(item.category, item.categoryBn)}
                           </span>
                           {item.pdfAttachment && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900 rounded flex items-center gap-0.5">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-900 rounded flex items-center gap-0.5">
                               <FileText className="w-3 h-3" />
                               <span>PDF</span>
                             </span>
@@ -648,7 +658,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                           {item.date}
                         </span>
                       </div>
-                      <h3 className="font-bold text-sm text-slate-950 dark:text-slate-100 group-hover:text-emerald-900 dark:group-hover:text-emerald-300 transition-colors line-clamp-2">
+                      <h3 className="font-bold text-sm text-slate-950 dark:text-slate-100 group-hover:text-amber-800 dark:group-hover:text-amber-300 transition-colors line-clamp-2">
                         {t(item.title, item.titleBn)}
                       </h3>
                       <p className="text-xs text-slate-800 dark:text-slate-400 line-clamp-2">
@@ -659,31 +669,125 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                 </article>
               ))}
             </div>
-
-            {/* Support Callout Box */}
-            <div
-              data-reveal="true"
-              className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-slate-800/80 dark:to-slate-900 border border-emerald-200/80 dark:border-slate-700 rounded-2xl p-4 sm:p-5 text-slate-950 dark:text-emerald-200 space-y-2 transition-transform duration-300 hover:-translate-y-0.5"
-            >
-              <h4 className="font-bold text-sm text-slate-950 dark:text-emerald-200">
-                {t('Have a notice or village story to share?', 'কোনো খবর বা নোটিশ জানাতে চান?')}
-              </h4>
-              <p className="text-xs text-slate-800 dark:text-slate-300 leading-relaxed">
-                {t(
-                  'Community members can submit proposals, school announcements, or sports schedules to be featured here.',
-                  'কমিউনিটি সদস্যরা যেকোনো ইতিবাচক খবর বা আয়োজন প্রকাশের জন্য আমাদের সাথে যোগাযোগ করতে পারেন।'
-                )}
-              </p>
-              <a
-                href="#contact"
-                className="inline-block text-xs font-bold text-emerald-900 dark:text-emerald-400 hover:underline mt-1"
-              >
-                {t('Send announcement details →', 'বার্তা পাঠান →')}
-              </a>
-            </div>
-
           </div>
 
+        </div>
+      </section>
+
+      {/* 4B. Dedicated Community News & Stories Segment */}
+      <section id="news" className="py-10 sm:py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div
+          data-reveal="true"
+          className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-emerald-900/15 dark:border-slate-800"
+        >
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-950 dark:text-emerald-400 uppercase tracking-wider">
+              <Newspaper className="w-3.5 h-3.5" />
+              <span>{t('COMMUNITY STORIES & UPDATES', 'সংবাদ ও প্রতিবেদন')}</span>
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-slate-100 mt-0.5">
+              {t('Latest Community News', 'সাম্প্রতিক কমিউনিটি সংবাদ')}
+            </h2>
+          </div>
+          <a
+            href="#notices"
+            className="text-xs font-bold text-amber-800 dark:text-amber-400 hover:underline"
+          >
+            {t('← View Official Notices', '← অফিসিয়াল নোটিশ দেখুন')}
+          </a>
+        </div>
+
+        {publicNewsStories.length === 0 ? (
+          <div className="glass-surface rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 text-center text-xs text-slate-700 dark:text-slate-400">
+            {t('No community news stories published yet.', 'এখনো কোনো কমিউনিটি সংবাদ যুক্ত হয়নি।')}
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {publicNewsStories.map((item, idx) => (
+              <article
+                key={item.id}
+                data-reveal="true"
+                style={{ '--reveal-delay': `${idx * 70}ms` } as React.CSSProperties}
+                role="button"
+                tabIndex={0}
+                onClick={() => onSelectNews(item.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectNews(item.id);
+                  }
+                }}
+                className="glass-card relative overflow-hidden border border-white/40 dark:border-white/10 rounded-3xl hover:border-emerald-500/45 shadow-lg transition-[transform,border-color,box-shadow] cursor-pointer group focus:outline-none focus:ring-2 focus:ring-emerald-500 flex flex-col"
+              >
+                <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
+                <div className="relative h-44 overflow-hidden bg-emerald-50 dark:bg-slate-800">
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500 ease-out"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-emerald-100/80 to-teal-100/80 dark:from-emerald-950/60 dark:to-slate-800">
+                      <img
+                        src={logoImg}
+                        alt="Salmikkhang Logo"
+                        loading="lazy"
+                        decoding="async"
+                        className="w-16 h-16 object-contain opacity-85 group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                  )}
+                  <span className="absolute top-3 left-3 text-[10px] font-bold px-2.5 py-1 bg-white/95 dark:bg-slate-900/90 text-emerald-900 dark:text-emerald-300 rounded-md uppercase tracking-wider shadow-xs">
+                    {t(item.category, item.categoryBn)}
+                  </span>
+                </div>
+                <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400 font-semibold">
+                      {item.date}
+                    </div>
+                    <h3 className="font-bold text-base text-slate-950 dark:text-slate-100 group-hover:text-emerald-900 dark:group-hover:text-emerald-300 transition-colors line-clamp-2">
+                      {t(item.title, item.titleBn)}
+                    </h3>
+                    <p className="text-xs text-slate-800 dark:text-slate-300 leading-relaxed line-clamp-3">
+                      {t(item.summary, item.summaryBn)}
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-emerald-900 dark:text-emerald-400">
+                    <span>{t('Read Full Story', 'বিস্তারিত পড়ুন')}</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {/* Support Callout Box */}
+        <div
+          data-reveal="true"
+          className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-slate-800/80 dark:to-slate-900 border border-emerald-200/80 dark:border-slate-700 rounded-2xl p-4 sm:p-5 text-slate-950 dark:text-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-transform duration-300 hover:-translate-y-0.5"
+        >
+          <div className="space-y-1">
+            <h4 className="font-bold text-sm text-slate-950 dark:text-emerald-200">
+              {t('Have a notice or village story to share?', 'কোনো খবর বা নোটিশ জানাতে চান?')}
+            </h4>
+            <p className="text-xs text-slate-800 dark:text-slate-300 leading-relaxed">
+              {t(
+                'Community members can submit proposals, school announcements, or sports schedules to be featured here.',
+                'কমিউনিটি সদস্যরা যেকোনো ইতিবাচক খবর বা আয়োজন প্রকাশের জন্য আমাদের সাথে যোগাযোগ করতে পারেন।'
+              )}
+            </p>
+          </div>
+          <a
+            href="#contact"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-400 hover:underline shrink-0"
+          >
+            <span>{t('Send announcement details →', 'বার্তা পাঠান →')}</span>
+          </a>
         </div>
       </section>
 

@@ -872,9 +872,11 @@ export const MemberPortal: React.FC = () => {
             {/* Sticky Permission-Themed Header */}
             <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-purple-950/95 to-emerald-950 text-white border-b border-purple-500/30 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-purple-500/25 border border-purple-300/30 flex items-center justify-center shrink-0">
-                  <Bell className="w-4 h-4 text-[#d79ae4]" />
-                </div>
+                <img
+                  src={logoImg}
+                  alt="Salmikkhang Logo"
+                  className="w-9 h-9 rounded-full object-contain bg-emerald-950/90 p-0.5 ring-1 ring-purple-300/40 shrink-0"
+                />
                 <div className="min-w-0">
                   <h3 className="font-extrabold text-sm text-white truncate">
                     {t('Notifications & Circulars', 'নোটিফিকেশন ও পরিপত্র')}
@@ -979,12 +981,19 @@ export const MemberPortal: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="font-bold text-xs sm:text-sm text-slate-950 dark:text-slate-100 flex items-center gap-1.5">
-                          {!n.read && <span className="w-2 h-2 rounded-full bg-[#c988d6] shrink-0" />}
-                          <span className="leading-snug">{t(n.title, n.titleBn)}</span>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <img
+                          src={logoImg}
+                          alt="Salmikkhang"
+                          className="w-8 h-8 rounded-full object-contain bg-emerald-950/10 dark:bg-emerald-950/80 p-0.5 ring-1 ring-purple-400/30 shrink-0 mt-0.5"
+                        />
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-bold text-xs sm:text-sm text-slate-950 dark:text-slate-100 flex items-center gap-1.5">
+                            {!n.read && <span className="w-2 h-2 rounded-full bg-[#c988d6] shrink-0" />}
+                            <span className="leading-snug">{t(n.title, n.titleBn)}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">{n.date} · {n.type.toUpperCase()}</div>
                         </div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{n.date} · {n.type.toUpperCase()}</div>
                       </div>
                       {!n.read && (
                         <button

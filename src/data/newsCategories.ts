@@ -27,3 +27,24 @@ export function getNewsCategoryBn(category: string): string {
   const match = NEWS_CATEGORIES.find(c => c.value.toLowerCase() === normalized);
   return match ? match.labelBn : category;
 }
+
+const NOTICE_CATEGORY_KEYWORDS = [
+  'notice',
+  'announcement',
+  'resolution',
+  'circular',
+  'নোটিশ',
+  'ঘোষণা',
+  'রেজোলিউশন',
+  'পরিপত্র',
+];
+
+export function isNoticeItem(item: {
+  category?: string;
+  categoryBn?: string;
+  pdfAttachment?: unknown;
+}): boolean {
+  if (item.pdfAttachment) return true;
+  const combined = `${item.category || ''} ${item.categoryBn || ''}`.toLowerCase();
+  return NOTICE_CATEGORY_KEYWORDS.some(keyword => combined.includes(keyword));
+}

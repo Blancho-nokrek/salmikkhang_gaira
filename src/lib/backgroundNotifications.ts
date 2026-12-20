@@ -125,7 +125,28 @@ export async function registerPeriodicBackgroundSync(): Promise<boolean> {
   return false;
 }
 
-export async function dispatchDeviceNotification(alert: CommunityAlertCandidate): Promise<boolean> {
+export function resolveNotificationAssetUrl(
+  preferredUrl?: string,
+  fallbackPath = '/pwa-192x192.png'
+): string {
+  const candidate = (preferredUrl || '').trim() || fallbackPath;
+  if (/^(https?:|data:|blob:)/i.test(candidate)) {
+    return candidate;
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    try {
+      return new URL(candidate, window.location.origin).href;
+    } catch {
+      return candidate;
+    }
+  }
+  return candidate;
+}
+
+export async function dispatchDeviceNotification(
+  alert: CommunityAlertCandidate,
+  iconUrl?: string
+): Promise<boolean> {
   if (typeof window === 'undefined' || typeof Notification === 'undefined') {
     return false;
   }
@@ -133,10 +154,13 @@ export async function dispatchDeviceNotification(alert: CommunityAlertCandidate)
     return false;
   }
 
+  const resolvedIcon = resolveNotificationAssetUrl(iconUrl, '/pwa-192x192.png');
+  const resolvedBadge = resolveNotificationAssetUrl('/favicon.png', '/pwa-192x192.png');
+
   const options: NotificationOptions = {
     body: alert.body.slice(0, 180),
-    icon: '/pwa-192x192.png',
-    badge: '/favicon.png',
+    icon: resolvedIcon,
+    badge: resolvedBadge,
     tag: `salmikkhang-${alert.kind}-${alert.id}`,
     data: { url: '/', kind: alert.kind, id: alert.id },
   };
@@ -154,7 +178,11 @@ export async function dispatchDeviceNotification(alert: CommunityAlertCandidate)
   }
 
   try {
-    new Notification(alert.title, options);
+    const notification = new Notification(alert.title, options);
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
     return true;
   } catch {
     return false;

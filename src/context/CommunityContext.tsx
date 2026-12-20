@@ -32,6 +32,7 @@ import {
 import { detectEmbeddedIframe } from '../lib/firebaseTransport';
 import { classifyGoogleAuthError } from '../lib/googleAuthFlow';
 import { hydrateMemberStatus, normalizeMemberStatus } from '../lib/memberStatus';
+import logoImg from '../assets/images/logo.png';
 import {
   nextSequentialCode,
   parseTagList,
@@ -3909,6 +3910,18 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (permission === 'granted') {
       setDeviceAlertsEnabled(true);
       await registerPeriodicBackgroundSync();
+      void dispatchDeviceNotification(
+        {
+          id: `enabled-${Date.now()}`,
+          kind: 'notice',
+          title: t('Salmikkhang Notifications Enabled', 'সালমিকখাং নোটিফিকেশন চালু হয়েছে'),
+          body: t(
+            'You will now receive live notices, events, and community updates.',
+            'এখন থেকে নতুন নোটিশ, অনুষ্ঠান ও কমিউনিটি আপডেট সাথে সাথে পাবেন।'
+          ),
+        },
+        logoImg
+      );
       showToast(
         t(
           'Phone & device background alerts enabled!',
@@ -3988,7 +4001,7 @@ export const CommunityProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     if (deviceAlertsEnabled && deviceNotificationPermission === 'granted' && newAlerts.length > 0) {
       newAlerts.slice(0, 3).forEach((alert) => {
-        void dispatchDeviceNotification(alert);
+        void dispatchDeviceNotification(alert, logoImg);
       });
     }
   }, [effectiveNews, effectiveEvents, effectiveProjects, notifications, deviceAlertsEnabled, deviceNotificationPermission]);

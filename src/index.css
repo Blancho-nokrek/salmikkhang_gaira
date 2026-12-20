@@ -277,8 +277,8 @@ html.theme-anim .glass-surface {
   transition: transform 0.32s cubic-bezier(.16,1,.3,1);
   pointer-events: none;
 }
-.group:hover .artcraft-sweep,
-.group:focus-visible .artcraft-sweep {
+.group:hover > .artcraft-sweep,
+.group:focus-visible > .artcraft-sweep {
   transform: scaleX(1);
 }
 
