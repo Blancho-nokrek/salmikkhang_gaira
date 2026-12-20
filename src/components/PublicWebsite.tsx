@@ -258,7 +258,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
 
       {/* 2. Quick Navigation Bento Cards */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 -mt-6 sm:-mt-8 relative z-20">
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3.5">
           {[
             {
               id: 'about',
@@ -286,6 +286,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               labelBn: 'নোটিশ',
               descEn: 'Official circulars',
               descBn: 'অফিসিয়াল পরিপত্র',
+            },
+            {
+              id: 'news',
+              Icon: Newspaper,
+              badgeClass: 'bg-gradient-to-br from-cyan-500/20 to-teal-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30 group-hover:from-cyan-500 group-hover:to-teal-600 group-hover:text-white',
+              labelEn: 'News',
+              labelBn: 'সংবাদ',
+              descEn: 'Stories & updates',
+              descBn: 'খবর ও প্রতিবেদন',
             },
             {
               id: 'projects',
@@ -675,7 +684,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
       </section>
 
       {/* 4B. Dedicated Community News & Stories Segment */}
-      <section id="news" className="py-10 sm:py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <section id="news" className="py-10 sm:py-14 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 scroll-mt-24">
         <div
           data-reveal="true"
           className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-emerald-900/15 dark:border-slate-800"
