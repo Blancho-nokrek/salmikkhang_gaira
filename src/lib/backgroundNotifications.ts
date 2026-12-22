@@ -155,7 +155,7 @@ export async function dispatchDeviceNotification(
   }
 
   const resolvedIcon = resolveNotificationAssetUrl(iconUrl, '/pwa-192x192.png');
-  const resolvedBadge = resolveNotificationAssetUrl('/favicon.png', '/pwa-192x192.png');
+  const resolvedBadge = resolveNotificationAssetUrl('/notification-badge.png', '/notification-badge.png');
 
   const options: NotificationOptions = {
     body: alert.body.slice(0, 180),
