@@ -1,25 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { useCommunity } from '../context/CommunityContext';
-import { X, Search, Download, ExternalLink, Shield, AlertTriangle, Clock } from 'lucide-react';
-import { safeLower, validateJoinApplication } from '../lib/memberAccess';
+import { X, Download, ExternalLink, Shield, AlertTriangle, Clock } from 'lucide-react';
+import { validateJoinApplication } from '../lib/memberAccess';
 import logoImg from '../assets/images/logo.png';
 
 interface ModalsProps {
-  searchOpen: boolean;
-  onCloseSearch: () => void;
   selectedNewsId: string | null;
   onCloseNews: () => void;
-  onSelectNews?: (newsId: string) => void;
   selectedGalleryItem: any | null;
   onCloseGallery: () => void;
 }
 
 export const Modals: React.FC<ModalsProps> = ({
-  searchOpen,
-  onCloseSearch,
   selectedNewsId,
   onCloseNews,
-  onSelectNews,
   selectedGalleryItem,
   onCloseGallery
 }) => {
@@ -43,13 +37,8 @@ export const Modals: React.FC<ModalsProps> = ({
     verifyExistingGoogleSession,
     logoutMember,
     isMemberSessionUnlocked,
-    isAdminSessionUnlocked,
-    canViewAdminPanel,
     currentMember,
-    members,
     news,
-    events,
-    projects,
     setCurrentView
   } = useCommunity();
 
@@ -63,9 +52,6 @@ export const Modals: React.FC<ModalsProps> = ({
   const [joinInterests, setJoinInterests] = useState('');
   const [joinReason, setJoinReason] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
-
-  // Global search input
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Pre-fill Gmail when opening Join modal from an Access Declined screen or signed-in Google session
   useEffect(() => {
@@ -82,18 +68,17 @@ export const Modals: React.FC<ModalsProps> = ({
 
   // Close active modal on Escape key
   useEffect(() => {
-    const hasOpenModal = Boolean(activeModal || searchOpen || selectedNewsId || selectedGalleryItem);
+    const hasOpenModal = Boolean(activeModal || selectedNewsId || selectedGalleryItem);
     if (!hasOpenModal) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (searchOpen) onCloseSearch();
-      else if (selectedGalleryItem) onCloseGallery();
+      if (selectedGalleryItem) onCloseGallery();
       else if (selectedNewsId) onCloseNews();
       else if (activeModal) closeModal();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeModal, searchOpen, selectedNewsId, selectedGalleryItem, closeModal, onCloseGallery, onCloseNews, onCloseSearch]);
+  }, [activeModal, selectedNewsId, selectedGalleryItem, closeModal, onCloseGallery, onCloseNews]);
 
   const handleJoinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,55 +147,6 @@ export const Modals: React.FC<ModalsProps> = ({
   };
 
   const selectedNews = selectedNewsId ? news.find(n => n.id === selectedNewsId) : null;
-
-  // Filtered search results (null-safe bilingual search; respect members_only & directory privacy)
-  const canSeePrivate = Boolean((isMemberSessionUnlocked && currentMember) || (isAdminSessionUnlocked && canViewAdminPanel));
-  const visibleEvents = events.filter(e => canSeePrivate || e.visibility !== 'members_only');
-  const visibleNews = news.filter(n => canSeePrivate || n.visibility !== 'members_only');
-  const q = safeLower(searchQuery).trim();
-  const searchResults = q
-    ? {
-        events: visibleEvents.filter(
-          e =>
-            safeLower(e.title).includes(q) ||
-            safeLower(e.titleBn).includes(q) ||
-            safeLower(e.location).includes(q) ||
-            safeLower(e.locationBn).includes(q) ||
-            safeLower(e.category).includes(q)
-        ),
-        news: visibleNews.filter(
-          n =>
-            safeLower(n.title).includes(q) ||
-            safeLower(n.titleBn).includes(q) ||
-            safeLower(n.summary).includes(q) ||
-            safeLower(n.summaryBn).includes(q) ||
-            safeLower(n.category).includes(q)
-        ),
-        projects: projects.filter(
-          p =>
-            safeLower(p.title).includes(q) ||
-            safeLower(p.titleBn).includes(q) ||
-            safeLower(p.category).includes(q) ||
-            safeLower(p.categoryBn).includes(q)
-        ),
-        members: canSeePrivate
-          ? members.filter(
-              m =>
-                safeLower(m.name).includes(q) ||
-                safeLower(m.village).includes(q) ||
-                (Array.isArray(m.skills) ? m.skills : []).some(s => safeLower(s).includes(q))
-            )
-          : [],
-      }
-    : null;
-
-  const hasAnySearchMatch = Boolean(
-    searchResults &&
-      (searchResults.news.length > 0 ||
-        searchResults.events.length > 0 ||
-        searchResults.projects.length > 0 ||
-        searchResults.members.length > 0)
-  );
 
   return (
     <>
@@ -645,6 +581,9 @@ export const Modals: React.FC<ModalsProps> = ({
       {/* 3. NEWS READER MODAL WITH PDF DOWNLOAD */}
       {selectedNews && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t(selectedNews.title, selectedNews.titleBn)}
           className="backdrop-enter fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={onCloseNews}
         >
@@ -683,14 +622,14 @@ export const Modals: React.FC<ModalsProps> = ({
                 {t(selectedNews.title, selectedNews.titleBn)}
               </h2>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                {t('Published on', 'প্রকাশিত')} {selectedNews.date} · Salmikkhang Youth Council
+                {t('Published on', 'প্রকাশিত')} {selectedNews.date} · {t('Salmikkhang Youth Council', 'সালমিকখাং যুব পরিষদ')}
               </div>
             </div>
 
             {selectedNews.image && (
               <img
                 src={selectedNews.image}
-                alt={selectedNews.title}
+                alt={t(selectedNews.title, selectedNews.titleBn)}
                 className="w-full h-64 sm:h-80 object-cover rounded-2xl bg-slate-100 dark:bg-slate-800"
               />
             )}
@@ -734,11 +673,11 @@ export const Modals: React.FC<ModalsProps> = ({
               </div>
             )}
 
-            <div className="prose prose-sm dark:prose-invert text-slate-700 dark:text-slate-300 leading-relaxed text-sm space-y-4">
+            <div className="text-slate-700 dark:text-slate-300 leading-relaxed text-sm space-y-4">
               <p className="font-medium text-slate-900 dark:text-slate-100">
                 {t(selectedNews.summary, selectedNews.summaryBn)}
               </p>
-              <p>
+              <p className="whitespace-pre-line">
                 {t(selectedNews.content, selectedNews.contentBn)}
               </p>
             </div>
@@ -758,6 +697,9 @@ export const Modals: React.FC<ModalsProps> = ({
       {/* 4. GALLERY LIGHTBOX MODAL */}
       {selectedGalleryItem && (
         <div 
+          role="dialog"
+          aria-modal="true"
+          aria-label={t(selectedGalleryItem.title, selectedGalleryItem.titleBn)}
           className="backdrop-enter fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
           onClick={onCloseGallery}
         >
@@ -787,175 +729,14 @@ export const Modals: React.FC<ModalsProps> = ({
             <div className="rounded-2xl overflow-hidden max-h-[75vh] flex items-center justify-center bg-black">
               <img
                 src={selectedGalleryItem.image}
-                alt={selectedGalleryItem.title}
+                alt={t(selectedGalleryItem.title, selectedGalleryItem.titleBn)}
                 className="max-h-[75vh] w-auto max-w-full object-contain rounded-xl"
               />
             </div>
 
             <div className="text-xs text-slate-400 text-center">
-              Salmikkhang Community Moments · {selectedGalleryItem.date}
+              {t('Salmikkhang Community Moments', 'সালমিকখাং কমিউনিটির মুহূর্ত')} · {selectedGalleryItem.date}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* 5. INSTANT SEARCH MODAL */}
-      {searchOpen && (
-        <div 
-          className="backdrop-enter fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-start justify-center p-3 sm:p-4 pt-12 sm:pt-20 overflow-y-auto"
-          onClick={onCloseSearch}
-        >
-          <div 
-            className="modal-enter glass-surface rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-white/40 dark:border-white/10 space-y-4 backdrop-blur-2xl"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="relative">
-              <Search className="w-5 h-5 text-slate-400 absolute left-4 top-3.5" />
-              <input
-                type="search"
-                autoFocus
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={t('Search news, events, tree planting, members, sports...', 'খবর, অনুষ্ঠান, গাছ লাগানো, সদস্য বা খেলা খুঁজুন...')}
-                className="w-full pl-12 pr-10 py-3 text-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-
-            {searchResults && (
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto text-xs">
-                {!hasAnySearchMatch && (
-                  <div className="py-8 text-center text-slate-500 dark:text-slate-400">
-                    {t(`No matching results found for "${searchQuery}".`, `"${searchQuery}"-এর সাথে কোনো ফলাফল পাওয়া যায়নি।`)}
-                  </div>
-                )}
-
-                {/* News matches */}
-                {searchResults.news.length > 0 && (
-                  <div className="space-y-2">
-                    <span className="font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-[10px]">
-                      {t('News & Notices', 'খবর ও নোটিশ')} ({searchResults.news.length})
-                    </span>
-                    <div className="space-y-1">
-                      {searchResults.news.map(n => (
-                        <button
-                          key={n.id}
-                          type="button"
-                          onClick={() => {
-                            onCloseSearch();
-                            setCurrentView('website');
-                            if (onSelectNews) {
-                              setTimeout(() => onSelectNews(n.id), 60);
-                            } else {
-                              setTimeout(() => document.getElementById('news')?.scrollIntoView({ behavior: 'smooth' }), 80);
-                            }
-                          }}
-                          className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 cursor-pointer flex items-center justify-between"
-                        >
-                          <div>
-                            <div className="font-bold text-slate-900 dark:text-slate-100">{t(n.title, n.titleBn)}</div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">{n.date} · {t(n.category, n.categoryBn)}</div>
-                          </div>
-                          {n.pdfAttachment && (
-                            <span className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-700 font-bold rounded">PDF</span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Event matches */}
-                {searchResults.events.length > 0 && (
-                  <div className="space-y-2">
-                    <span className="font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-[10px]">
-                      {t('Events', 'অনুষ্ঠান')} ({searchResults.events.length})
-                    </span>
-                    <div className="space-y-1">
-                      {searchResults.events.map(ev => (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          onClick={() => {
-                            onCloseSearch();
-                            setCurrentView('website');
-                            setTimeout(() => document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' }), 80);
-                          }}
-                          className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 cursor-pointer flex items-center justify-between"
-                        >
-                          <div>
-                            <div className="font-bold text-slate-900 dark:text-slate-100">{t(ev.title, ev.titleBn)}</div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">{ev.date} · {t(ev.location, ev.locationBn)}</div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Project matches */}
-                {searchResults.projects.length > 0 && (
-                  <div className="space-y-2">
-                    <span className="font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-[10px]">
-                      {t('Projects', 'উদ্যোগ')} ({searchResults.projects.length})
-                    </span>
-                    <div className="space-y-1">
-                      {searchResults.projects.map(p => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            onCloseSearch();
-                            setCurrentView('website');
-                            setTimeout(() => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }), 80);
-                          }}
-                          className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 cursor-pointer flex items-center justify-between"
-                        >
-                          <div>
-                            <div className="font-bold text-slate-900 dark:text-slate-100">{t(p.title, p.titleBn)}</div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">{t(p.category, p.categoryBn)} · {p.progress}%</div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Member matches (only shown to authorized members/admins) */}
-                {searchResults.members.length > 0 && (
-                  <div className="space-y-2">
-                    <span className="font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-[10px]">
-                      {t('Community Members', 'সদস্যবৃন্দ')} ({searchResults.members.length})
-                    </span>
-                    <div className="space-y-1">
-                      {searchResults.members.map(m => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => {
-                            onCloseSearch();
-                            setCurrentView('member');
-                          }}
-                          className="w-full text-left p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center justify-between"
-                        >
-                          <div>
-                            <div className="font-bold text-slate-900 dark:text-slate-100">{m.name}</div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400">{m.role} · {m.village} · Blood: {m.bloodGroup}</div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
       )}

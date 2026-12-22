@@ -181,7 +181,13 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({
 
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[11px] font-bold px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950 text-emerald-950 dark:text-emerald-300 rounded-lg">
-                        {post.category}
+                        {post.category === 'Project Idea'
+                          ? t('Project Idea', 'উদ্যোগ প্রস্তাব')
+                          : post.category === 'Event Prep'
+                          ? t('Event Prep', 'অনুষ্ঠানের প্রস্তুতি')
+                          : post.category === 'Question'
+                          ? t('Question / Help', 'সহায়তা / প্রশ্ন')
+                          : t('General', 'সাধারণ আলোচনা')}
                       </span>
 
                       {canDeletePost && (
@@ -219,7 +225,7 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-sm text-slate-950 dark:text-slate-200 leading-relaxed">
+                  <p className="text-sm text-slate-950 dark:text-slate-200 leading-relaxed whitespace-pre-line">
                     {post.text}
                   </p>
 
@@ -257,7 +263,7 @@ export const DiscussionForum: React.FC<DiscussionForumProps> = ({
                               </span>
                               <span className="text-[10px] text-slate-700 dark:text-slate-400">{reply.date}</span>
                             </div>
-                            <p className="text-slate-900 dark:text-slate-300">{reply.text}</p>
+                            <p className="text-slate-900 dark:text-slate-300 whitespace-pre-line">{reply.text}</p>
                           </div>
                         );
                       })}

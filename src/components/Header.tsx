@@ -23,7 +23,6 @@ import { Theme } from '../types';
 import logoImg from '../assets/images/logo.png';
 
 interface HeaderProps {
-  onOpenSearch: () => void;
   onSelectNews?: (newsId: string) => void;
   onOpenAppInstall?: () => void;
   isAppInstallOpen?: boolean;
@@ -31,7 +30,6 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  onOpenSearch,
   onSelectNews,
   onOpenAppInstall,
   isAppInstallOpen = false,
@@ -76,7 +74,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<'home' | 'about' | 'events' | 'news' | 'projects' | 'gallery' | 'contact'>('home');
+  const [activeSection, setActiveSection] = useState<NavSectionId>('home');
 
   const headerRef = useRef<HTMLElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
@@ -124,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
     }
   }, [mobileSearchOpen]);
 
-  const scrollToSection = (sectionId: 'home' | 'about' | 'events' | 'news' | 'projects' | 'gallery' | 'contact') => {
+  const scrollToSection = (sectionId: NavSectionId) => {
     if (sectionId === 'home') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -142,6 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
     const orderedIds: Exclude<NavSectionId, 'home'>[] = [
       'about',
       'events',
+      'notices',
       'news',
       'projects',
       'gallery',
@@ -187,7 +186,7 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [currentView]);
 
-  const handleNavClick = (sectionId: 'home' | 'about' | 'events' | 'news' | 'projects' | 'gallery' | 'contact') => {
+  const handleNavClick = (sectionId: NavSectionId) => {
     setActiveSection(sectionId);
     manualScrollLockUntilRef.current = Date.now() + 900;
     setMobileMenuOpen(false);
@@ -202,7 +201,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const navItems: {
-    id: 'home' | 'about' | 'events' | 'news' | 'projects' | 'gallery' | 'contact';
+    id: NavSectionId;
     labelEn: string;
     labelBn: string;
     mobileLabelEn: string;
@@ -211,7 +210,8 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'home', labelEn: 'Home', labelBn: 'হোম', mobileLabelEn: 'Home', mobileLabelBn: 'হোম' },
     { id: 'about', labelEn: 'About', labelBn: 'পরিচিতি', mobileLabelEn: 'About Salmikkhang', mobileLabelBn: 'আমাদের পরিচিতি' },
     { id: 'events', labelEn: 'Events', labelBn: 'অনুষ্ঠান', mobileLabelEn: 'Upcoming Events', mobileLabelBn: 'আসন্ন অনুষ্ঠান' },
-    { id: 'news', labelEn: 'Notices', labelBn: 'নোটিশ', mobileLabelEn: 'News & Community Updates', mobileLabelBn: 'খবর ও আপডেট' },
+    { id: 'notices', labelEn: 'Notices', labelBn: 'নোটিশ', mobileLabelEn: 'Official Notice Board', mobileLabelBn: 'অফিসিয়াল নোটিশ বোর্ড' },
+    { id: 'news', labelEn: 'News', labelBn: 'সংবাদ', mobileLabelEn: 'Community News', mobileLabelBn: 'কমিউনিটি সংবাদ' },
     { id: 'projects', labelEn: 'Projects', labelBn: 'উদ্যোগ', mobileLabelEn: 'Village Projects', mobileLabelBn: 'গ্রামের উদ্যোগ' },
     { id: 'gallery', labelEn: 'Gallery', labelBn: 'গ্যালারি', mobileLabelEn: 'Photo Gallery', mobileLabelBn: 'ফটো গ্যালারি' },
     { id: 'contact', labelEn: 'Contact', labelBn: 'যোগাযোগ', mobileLabelEn: 'Contact Us', mobileLabelBn: 'যোগাযোগ' },
@@ -280,7 +280,7 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  const handleSelectSectionResult = (sectionId: 'home' | 'about' | 'events' | 'news' | 'projects' | 'gallery' | 'contact') => {
+  const handleSelectSectionResult = (sectionId: NavSectionId) => {
     closeAllSearch();
     handleNavClick(sectionId);
   };

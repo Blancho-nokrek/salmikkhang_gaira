@@ -12,7 +12,6 @@ import {
   Calendar,
   Layers,
   Image as ImageIcon,
-  Users,
   CheckCircle2,
   ChevronRight,
   Search,
@@ -28,7 +27,6 @@ export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ is
     permissionsConfig,
     assignMemberRole,
     quickSwitchMember,
-    currentMember,
     setCurrentView,
     t
   } = useCommunity();
@@ -333,7 +331,7 @@ export const OrganizationStructure: React.FC<OrganizationStructureProps> = ({ is
                             }}
                             className="w-full sm:w-auto px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-xs"
                           >
-                            {t('Test View →', 'ভিউ টেস্ট →')}
+                            {t('Preview Portal →', 'পোর্টাল প্রিভিউ →')}
                           </button>
                         </div>
                       )}

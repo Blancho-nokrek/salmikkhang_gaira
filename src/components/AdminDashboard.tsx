@@ -138,6 +138,8 @@ export const AdminDashboard: React.FC = () => {
     email: string;
     facebookUrl: string;
     whatsapp: string;
+    about: string;
+    aboutBn: string;
     fontStyle: WebsiteFontStyle;
   }>({
     name: settings.name || '',
@@ -148,6 +150,8 @@ export const AdminDashboard: React.FC = () => {
     email: settings.email || '',
     facebookUrl: settings.facebookUrl || '',
     whatsapp: settings.whatsapp || '',
+    about: settings.about || '',
+    aboutBn: settings.aboutBn || '',
     fontStyle: normalizeWebsiteFontStyle(settings.fontStyle),
   });
 
@@ -161,6 +165,8 @@ export const AdminDashboard: React.FC = () => {
       email: settings.email || '',
       facebookUrl: settings.facebookUrl || '',
       whatsapp: settings.whatsapp || '',
+      about: settings.about || '',
+      aboutBn: settings.aboutBn || '',
       fontStyle: normalizeWebsiteFontStyle(settings.fontStyle),
     });
   }, [
@@ -172,6 +178,8 @@ export const AdminDashboard: React.FC = () => {
     settings.email,
     settings.facebookUrl,
     settings.whatsapp,
+    settings.about,
+    settings.aboutBn,
     settings.fontStyle,
   ]);
 
@@ -1752,6 +1760,8 @@ export const AdminDashboard: React.FC = () => {
                     email: settingsForm.email.trim(),
                     facebookUrl: settingsForm.facebookUrl.trim(),
                     whatsapp: settingsForm.whatsapp.trim(),
+                    about: settingsForm.about.trim(),
+                    aboutBn: settingsForm.aboutBn.trim(),
                     fontStyle: settingsForm.fontStyle,
                   }).catch(() => {
                     showToast(
@@ -1866,6 +1876,37 @@ export const AdminDashboard: React.FC = () => {
                       value={settingsForm.whatsapp}
                       onChange={e => setSettingsForm(prev => ({ ...prev, whatsapp: e.target.value }))}
                       placeholder="+880 1712-345678 or https://wa.me/..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-75 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {t('About / Mission (English)', 'আমাদের লক্ষ্য ও পরিচিতি (ইংরেজি)')}
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={600}
+                      disabled={!isAdminLoggedIn}
+                      value={settingsForm.about}
+                      onChange={e => setSettingsForm(prev => ({ ...prev, about: e.target.value }))}
+                      placeholder={t('Describe Salmikkhang community mission in English...', 'ইংরেজিতে সংগঠনের লক্ষ্য ও পরিচিতি লিখুন...')}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-75 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {t('About / Mission (বাংলা)', 'আমাদের লক্ষ্য ও পরিচিতি (বাংলা)')}
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={600}
+                      disabled={!isAdminLoggedIn}
+                      value={settingsForm.aboutBn}
+                      onChange={e => setSettingsForm(prev => ({ ...prev, aboutBn: e.target.value }))}
+                      placeholder={t('Describe Salmikkhang community mission in Bangla...', 'বাংলায় সংগঠনের লক্ষ্য ও পরিচিতি লিখুন...')}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-75 disabled:cursor-not-allowed"
                     />
                   </div>

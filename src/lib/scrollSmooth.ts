@@ -2,6 +2,7 @@ export type NavSectionId =
   | 'home'
   | 'about'
   | 'events'
+  | 'notices'
   | 'news'
   | 'projects'
   | 'gallery'
@@ -47,10 +48,10 @@ export function resolveActiveNavSection(input: ResolveActiveNavSectionInput): Na
     return 'news';
   }
 
-  if (previousSection === 'events' && current === 'news') {
+  if (previousSection === 'events' && (current === 'notices' || current === 'news')) {
     const eventsPos = sections.find((s) => s.id === 'events');
-    const newsPos = sections.find((s) => s.id === 'news');
-    if (eventsPos && newsPos && Math.abs(eventsPos.top - newsPos.top) < 40) {
+    const pairedPos = sections.find((s) => s.id === current);
+    if (eventsPos && pairedPos && Math.abs(eventsPos.top - pairedPos.top) < 40) {
       return 'events';
     }
   }

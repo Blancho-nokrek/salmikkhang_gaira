@@ -37,7 +37,6 @@ const MainApp: React.FC = () => {
 
   const { isInstallable, install } = usePWAInstall();
 
-  const [searchOpen, setSearchOpen] = useState(false);
   const [selectedNewsId, setSelectedNewsId] = useState<string | null>(null);
   const [selectedGalleryItem, setSelectedGalleryItem] = useState<any | null>(null);
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -170,7 +169,6 @@ const MainApp: React.FC = () => {
 
         {/* Main Top Header */}
         <Header
-          onOpenSearch={() => setSearchOpen(true)}
           onSelectNews={(id) => setSelectedNewsId(id)}
           onOpenAppInstall={() => void handleDownloadClick()}
           isAppInstallOpen={installModalOpen}
@@ -201,11 +199,8 @@ const MainApp: React.FC = () => {
 
         {/* Global Interactive Modals */}
         <Modals
-          searchOpen={searchOpen}
-          onCloseSearch={() => setSearchOpen(false)}
           selectedNewsId={selectedNewsId}
           onCloseNews={() => setSelectedNewsId(null)}
-          onSelectNews={(id) => setSelectedNewsId(id)}
           selectedGalleryItem={selectedGalleryItem}
           onCloseGallery={() => setSelectedGalleryItem(null)}
         />

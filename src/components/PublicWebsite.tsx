@@ -23,9 +23,7 @@ import {
   MessageCircle,
   ExternalLink,
   ShieldCheck,
-  Compass,
   ArrowRight,
-  TrendingUp,
   Sprout,
   CalendarDays,
   Newspaper,
@@ -182,7 +180,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               style={{ '--hero-delay': '40ms' } as React.CSSProperties}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <span>GAIRA · JOLCHOTRO · MADHUPUR · TANGAIL</span>
+              <span>{t('GAIRA · JOLCHOTRO · MADHUPUR · TANGAIL', 'গাইরা · জলছত্র · মধুপুর · টাঙ্গাইল')}</span>
             </div>
 
             {/* Main Headline with Official Emblem */}
@@ -234,16 +232,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               </a>
             </div>
 
-            {/* Bottom Meta Badges */}
+            {/* Bottom Meta Badge */}
             <div
-              className="hero-stagger pt-2 sm:pt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-emerald-100/85"
+              className="hero-stagger pt-1 sm:pt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-emerald-100/85"
               style={{ '--hero-delay': '350ms' } as React.CSSProperties}
             >
-              <div className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>{t('Gaira, Jolchotro, Madhupur, Tangail', 'গাইরা, জলছত্র, মধুপুর, টাঙ্গাইল')}</span>
-              </div>
-              <span className="hidden xs:inline">·</span>
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>{t('Non-political & Community-Driven', 'অরাজনৈতিক ও গণকেন্দ্রিক')}</span>
@@ -258,7 +251,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
 
       {/* 2. Quick Navigation Bento Cards */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 -mt-6 sm:-mt-8 relative z-20">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
           {[
             {
               id: 'about',
@@ -313,15 +306,6 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               labelBn: 'গ্যালারি',
               descEn: 'Photos & moments',
               descBn: 'স্মৃতি ও ছবি',
-            },
-            {
-              id: 'contact',
-              Icon: Mail,
-              badgeClass: 'bg-gradient-to-br from-lime-500/20 to-emerald-500/15 text-emerald-700 dark:text-lime-300 border-lime-500/30 group-hover:from-emerald-600 group-hover:to-lime-500 group-hover:text-white',
-              labelEn: 'Contact',
-              labelBn: 'যোগাযোগ',
-              descEn: 'Reach organizers',
-              descBn: 'বার্তা পাঠান',
             },
           ].map((item, idx) => {
             const NavIcon = item.Icon;
@@ -733,7 +717,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                   {item.image ? (
                     <img
                       src={item.image}
-                      alt={item.title}
+                      alt={t(item.title, item.titleBn)}
                       loading="lazy"
                       decoding="async"
                       className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-500 ease-out"
@@ -774,30 +758,6 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
             ))}
           </div>
         )}
-
-        {/* Support Callout Box */}
-        <div
-          data-reveal="true"
-          className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-slate-800/80 dark:to-slate-900 border border-emerald-200/80 dark:border-slate-700 rounded-2xl p-4 sm:p-5 text-slate-950 dark:text-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-transform duration-300 hover:-translate-y-0.5"
-        >
-          <div className="space-y-1">
-            <h4 className="font-bold text-sm text-slate-950 dark:text-emerald-200">
-              {t('Have a notice or village story to share?', 'কোনো খবর বা নোটিশ জানাতে চান?')}
-            </h4>
-            <p className="text-xs text-slate-800 dark:text-slate-300 leading-relaxed">
-              {t(
-                'Community members can submit proposals, school announcements, or sports schedules to be featured here.',
-                'কমিউনিটি সদস্যরা যেকোনো ইতিবাচক খবর বা আয়োজন প্রকাশের জন্য আমাদের সাথে যোগাযোগ করতে পারেন।'
-              )}
-            </p>
-          </div>
-          <a
-            href="#contact"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-400 hover:underline shrink-0"
-          >
-            <span>{t('Send announcement details →', 'বার্তা পাঠান →')}</span>
-          </a>
-        </div>
       </section>
 
       {/* 5. Village Projects Section with Progress */}
@@ -960,7 +920,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                 <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-400 to-lime-300" />
                 <img
                   src={item.image}
-                  alt={item.title}
+                  alt={t(item.title, item.titleBn)}
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-out"
@@ -1062,59 +1022,47 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                 </div>
               </div>
 
-              <div
-                data-reveal="true"
-                style={{ '--reveal-delay': '105ms' } as React.CSSProperties}
-                className="group relative overflow-hidden flex items-start gap-3.5 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 min-w-0 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-500/35"
-              >
-                <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
-                  <Phone className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{t('Community Hotline', 'যোগাযোগের ফোন')}</div>
-                  {settings.phone?.trim() ? (
-                    <a
-                      href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}
-                      className="text-xs text-emerald-700 dark:text-emerald-300 hover:underline mt-0.5 block break-words"
-                    >
+              {settings.phone?.trim() && (
+                <a
+                  href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}
+                  data-reveal="true"
+                  style={{ '--reveal-delay': '105ms' } as React.CSSProperties}
+                  className="group relative overflow-hidden flex items-start gap-3.5 p-4 bg-slate-50 dark:bg-slate-800/60 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-900 min-w-0 transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5"
+                >
+                  <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
+                    <Phone className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{t('Community Hotline', 'যোগাযোগের ফোন')}</div>
+                    <div className="text-xs text-emerald-700 dark:text-emerald-300 group-hover:underline mt-0.5 break-words">
                       {settings.phone}
-                    </a>
-                  ) : (
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {t('Phone not set yet (configure in Admin Settings)', 'ফোন নম্বর এখনো যুক্ত করা হয়নি (অ্যাডমিন সেটিংস থেকে যুক্ত করুন)')}
                     </div>
-                  )}
-                </div>
-              </div>
+                  </div>
+                </a>
+              )}
 
-              <div
-                data-reveal="true"
-                style={{ '--reveal-delay': '170ms' } as React.CSSProperties}
-                className="group relative overflow-hidden flex items-start gap-3.5 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 min-w-0 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-500/35"
-              >
-                <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{t('Official Email', 'অফিসিয়াল ইমেইল')}</div>
-                  {settings.email?.trim() ? (
-                    <a
-                      href={`mailto:${settings.email.trim()}`}
-                      className="text-xs text-emerald-700 dark:text-emerald-300 hover:underline mt-0.5 block break-all"
-                    >
+              {settings.email?.trim() && (
+                <a
+                  href={`mailto:${settings.email.trim()}`}
+                  data-reveal="true"
+                  style={{ '--reveal-delay': '170ms' } as React.CSSProperties}
+                  className="group relative overflow-hidden flex items-start gap-3.5 p-4 bg-slate-50 dark:bg-slate-800/60 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 rounded-2xl border border-slate-100 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-900 min-w-0 transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5"
+                >
+                  <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
+                    <Mail className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{t('Official Email', 'অফিসিয়াল ইমেইল')}</div>
+                    <div className="text-xs text-emerald-700 dark:text-emerald-300 group-hover:underline mt-0.5 break-all">
                       {settings.email}
-                    </a>
-                  ) : (
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {t('Email not set yet (configure in Admin Settings)', 'ইমেইল এখনো যুক্ত করা হয়নি (অ্যাডমিন সেটিংস থেকে যুক্ত করুন)')}
                     </div>
-                  )}
-                </div>
-              </div>
+                  </div>
+                </a>
+              )}
 
-              {facebookHref ? (
+              {facebookHref && (
                 <a
                   href={facebookHref}
                   target="_blank"
@@ -1139,28 +1087,9 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                   </div>
                   <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-blue-600 shrink-0 mt-1" />
                 </a>
-              ) : (
-                <div
-                  data-reveal="true"
-                  style={{ '--reveal-delay': '235ms' } as React.CSSProperties}
-                  className="group relative overflow-hidden flex items-start gap-3.5 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 min-w-0 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-blue-400/40"
-                >
-                  <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-sky-500 to-blue-500" />
-                  <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
-                    <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
-                      <path d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.6 1.6-1.6h1.7V4.3c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.5V14h2.7v8h3.3z" />
-                    </svg>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{t('Facebook Page', 'ফেসবুক পেজ')}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {t('Link not set yet (configure in Admin Settings)', 'লিঙ্ক এখনো যুক্ত করা হয়নি (অ্যাডমিন সেটিংস থেকে যুক্ত করুন)')}
-                    </div>
-                  </div>
-                </div>
               )}
 
-              {whatsappHref ? (
+              {whatsappHref && (
                 <a
                   href={whatsappHref}
                   target="_blank"
@@ -1183,23 +1112,6 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
                   </div>
                   <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 shrink-0 mt-1" />
                 </a>
-              ) : (
-                <div
-                  data-reveal="true"
-                  style={{ '--reveal-delay': '300ms' } as React.CSSProperties}
-                  className="group relative overflow-hidden flex items-start gap-3.5 p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-100 dark:border-slate-800 min-w-0 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-500/35"
-                >
-                  <span aria-hidden="true" className="artcraft-sweep bg-gradient-to-r from-emerald-500 to-lime-400" />
-                  <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110">
-                    <MessageCircle className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{t('WhatsApp Chat', 'হোয়াটসঅ্যাপ')}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {t('Number or link not set yet (configure in Admin Settings)', 'নম্বর বা লিঙ্ক এখনো যুক্ত করা হয়নি (অ্যাডমিন সেটিংস থেকে যুক্ত করুন)')}
-                    </div>
-                  </div>
-                </div>
               )}
             </div>
           </div>
@@ -1301,17 +1213,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               <div className="text-xs text-emerald-900 dark:text-emerald-400 font-serif italic font-semibold">
                 {t('“Small steps, big changes.”', '“ছোট পদক্ষেপ, বড় পরিবর্তন।”')}
               </div>
-              {whatsappHref && (
+              {(facebookHref || whatsappHref) && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <a
-                    href={whatsappHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>{t('WhatsApp', 'হোয়াটসঅ্যাপ')}</span>
-                  </a>
+                  {facebookHref && (
+                    <a
+                      href={facebookHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors"
+                    >
+                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current" aria-hidden="true">
+                        <path d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.6 1.6-1.6h1.7V4.3c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.5V14h2.7v8h3.3z" />
+                      </svg>
+                      <span>{t('Facebook', 'ফেসবুক')}</span>
+                    </a>
+                  )}
+                  {whatsappHref && (
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>{t('WhatsApp', 'হোয়াটসঅ্যাপ')}</span>
+                    </a>
+                  )}
                 </div>
               )}
             </div>
@@ -1323,6 +1250,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = React.memo(({ onSelec
               <ul className="space-y-2 text-xs text-slate-900 dark:text-slate-300">
                 <li><a href="#about" className="hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors">{t('About Community', 'আমাদের কথা')}</a></li>
                 <li><a href="#events" className="hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors">{t('Events & RSVP', 'আসন্ন আয়োজন')}</a></li>
+                <li><a href="#notices" className="hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors">{t('Official Notices', 'অফিসিয়াল নোটিশ')}</a></li>
+                <li><a href="#news" className="hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors">{t('Community News', 'কমিউনিটি সংবাদ')}</a></li>
                 <li><a href="#projects" className="hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors">{t('Village Projects', 'উদ্যোগসমূহ')}</a></li>
                 <li><a href="#gallery" className="hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors">{t('Photo Gallery', 'ফটো অ্যালবাম')}</a></li>
                 <li><a href="#contact" className="hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors">{t('Contact Organizers', 'যোগাযোগ')}</a></li>

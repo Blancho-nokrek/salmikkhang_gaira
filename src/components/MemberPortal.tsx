@@ -1098,16 +1098,20 @@ export const MemberPortal: React.FC = () => {
 
           <div className="grid sm:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Phone</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                {t('Phone', 'মোবাইল নম্বর')}
+              </label>
               <input
-                type="text"
+                type="tel"
                 value={editPhone}
                 onChange={e => setEditPhone(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Village</label>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                {t('Village', 'গ্রাম / এলাকা')}
+              </label>
               <input
                 type="text"
                 value={editVillage}
@@ -1116,17 +1120,27 @@ export const MemberPortal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Blood Group</label>
-              <input
-                type="text"
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                {t('Blood Group', 'রক্তের গ্রুপ')}
+              </label>
+              <select
                 value={editBlood}
                 onChange={e => setEditBlood(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-              />
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 font-bold"
+              >
+                {!['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].includes(editBlood) && editBlood && (
+                  <option value={editBlood}>{editBlood}</option>
+                )}
+                {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => (
+                  <option key={bg} value={bg}>{bg}</option>
+                ))}
+              </select>
             </div>
           </div>
           <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 text-xs mb-1">Personal Bio</label>
+            <label className="block font-bold text-slate-700 dark:text-slate-300 text-xs mb-1">
+              {t('Personal Bio', 'নিজের পরিচিতি')}
+            </label>
             <textarea
               rows={2}
               value={editBio}
