@@ -7,8 +7,6 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   setLogLevel,
-  doc,
-  getDocFromServer,
   type Firestore,
 } from 'firebase/firestore';
 import rawFirebaseConfig from '../../firebase-applet-config.json';
@@ -194,30 +192,4 @@ export function handleFirestoreError(
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
-}
-
-async function testConnection() {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return;
-  }
-  try {
-    await auth.authStateReady();
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (
-      isFirestoreConnectivityOrQuotaError(error) ||
-      isFirestoreInternalAssertionError(error)
-    ) {
-      // Operating in local/cached mode until network recovers
-      return;
-    }
-  }
-}
-
-if (typeof window !== 'undefined') {
-  window.setTimeout(() => {
-    void testConnection();
-  }, 1500);
-} else {
-  void testConnection();
 }

@@ -166,6 +166,20 @@ async function verifyFirebaseIdToken(
   }
 }
 
+const AUTHORIZED_DISPATCH_ROLES = new Set([
+  'Admin',
+  'President',
+  'Vice President',
+  'General Secretary',
+  'Joint Secretary',
+  'Organizing Secretary',
+  'Publicity Secretary',
+  'Sports & Cultural Secretary',
+  'Social Welfare Secretary',
+  'Education & Library Secretary',
+  'Youth Coordinator',
+]);
+
 async function verifyCallerCanDispatch(
   verified: VerifiedFirebaseToken,
   idToken: string,
@@ -179,6 +193,46 @@ async function verifyCallerCanDispatch(
   if (!target) return false;
 
   try {
+    // Prefer roleGrants/{email} so delegated customPermissions (notices/events/projects) are honored too
+    const grantUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+      target.projectId
+    )}/databases/${encodeURIComponent(target.databaseId)}/documents/roleGrants/${encodeURIComponent(
+      verified.email
+    )}`;
+
+    const grantRes = await fetch(grantUrl, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+
+    if (grantRes.ok) {
+      const docData = (await grantRes.json()) as {
+        fields?: {
+          status?: { stringValue?: string };
+          role?: { stringValue?: string };
+          customPermissions?: {
+            mapValue?: {
+              fields?: Record<string, { booleanValue?: boolean }>;
+            };
+          };
+        };
+      };
+      const fields = docData.fields;
+      if (fields && (fields.status?.stringValue || 'Active') !== 'Inactive') {
+        const role = fields.role?.stringValue || '';
+        const customPerms = fields.customPermissions?.mapValue?.fields || {};
+        const hasDelegated =
+          customPerms.notices?.booleanValue === true ||
+          customPerms.events?.booleanValue === true ||
+          customPerms.projects?.booleanValue === true;
+        if (AUTHORIZED_DISPATCH_ROLES.has(role) || hasDelegated) {
+          return true;
+        }
+      }
+    }
+
     const queryUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
       target.projectId
     )}/databases/${encodeURIComponent(target.databaseId)}/documents:runQuery`;
@@ -218,7 +272,8 @@ async function verifyCallerCanDispatch(
       const fields = row.document?.fields;
       if (!fields) return false;
       const status = fields.status?.stringValue || 'Active';
-      return status !== 'Inactive';
+      const role = fields.role?.stringValue || '';
+      return status !== 'Inactive' && AUTHORIZED_DISPATCH_ROLES.has(role);
     });
   } catch {
     return false;

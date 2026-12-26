@@ -208,9 +208,15 @@ export const VillageResidentsManager: React.FC<VillageResidentsManagerProps> = (
   const medicalCount = villageResidents.filter(r => r.aidStatus === 'Medical Assistance').length;
   const studentCount = villageResidents.filter(r => r.aidStatus === 'Student / Youth').length;
 
-  // Export CSV
+  // Export CSV (UTF-8 BOM for Bangla in Excel, Blob download safe for '#', and formula-injection safe)
   const exportCSV = () => {
-    const escapeCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const escapeCsv = (val: unknown) => {
+      let str = String(val ?? '');
+      if (/^[=+\-@\t\r]/.test(str)) {
+        str = `'${str}`;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    };
     const headers = ['Resident ID', 'Name', 'Guardian', 'Village', 'Para', 'Phone', 'NID / BirthCert', 'Occupation', 'Family Members', 'Blood Group', 'Aid Status', 'Notes', 'Surveyor'];
     const rows = filtered.map(r => [
       escapeCsv(r.residentNo),
@@ -227,14 +233,16 @@ export const VillageResidentsManager: React.FC<VillageResidentsManagerProps> = (
       escapeCsv(r.notes || ''),
       escapeCsv(resolveRoleStampedActor(members, r.collectedBy, r.collectedByUid, 'Council'))
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.map(escapeCsv).join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvBody = [headers.map(escapeCsv).join(','), ...rows.map(e => e.join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csvBody], { type: 'text/csv;charset=utf-8;' });
+    const blobUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', blobUrl);
     link.setAttribute('download', `salmikkhang-village-census-${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
   };
 
   const getAidBadge = (status: AidStatus) => {

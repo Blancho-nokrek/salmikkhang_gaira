@@ -17,9 +17,15 @@ const MAX_BODY_BYTES = 256 * 1024;
 async function readJsonBody(req: VercelRequest): Promise<unknown> {
   if (req.body !== undefined) {
     if (typeof req.body === 'string') {
+      if (Buffer.byteLength(req.body, 'utf-8') > MAX_BODY_BYTES) {
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
       return JSON.parse(req.body);
     }
     if (Buffer.isBuffer(req.body)) {
+      if (req.body.length > MAX_BODY_BYTES) {
+        throw new Error('PAYLOAD_TOO_LARGE');
+      }
       return JSON.parse(req.body.toString('utf-8'));
     }
     return req.body;

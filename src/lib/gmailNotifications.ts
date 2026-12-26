@@ -249,7 +249,22 @@ function escapeHtml(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeSafeAppUrl(raw?: string): string {
+  const fallback = 'https://salmikkhang.vercel.app/';
+  if (!raw || typeof raw !== 'string') return fallback;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    // Fall back to canonical portal URL
+  }
+  return fallback;
 }
 
 export function chunkRecipients(
@@ -272,7 +287,7 @@ export function buildGmailRawMessages(params: {
   maxPerBatch?: number;
 }): { bcc: string[]; raw: string }[] {
   const labels = getKindLabels(params.draft.kind);
-  const safeAppUrl = params.draft.appUrl || 'https://salmikkhang.vercel.app/';
+  const safeAppUrl = sanitizeSafeAppUrl(params.draft.appUrl);
   const boundary = `salmikkhang_alt_${Date.now().toString(36)}`;
 
   const plainLines = [
